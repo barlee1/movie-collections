@@ -80,22 +80,26 @@ struct ShelfView: View {
 
     /// e.g. "30 titles · 28 not reviewed yet · Sorted by last watched"
     private var subtitle: String {
-        [viewModel.subtitle, viewModel.appModel.titles.isEmpty ? nil : viewModel.sortOrder.summary]
+        [viewModel.subtitle, viewModel.appModel.titles.isEmpty ? nil : viewModel.sortSummary]
             .compactMap { $0 }
             .joined(separator: " · ")
     }
 
     private var sortMenu: some View {
         Menu {
-            Picker("Sort by", selection: $viewModel.sortOrder) {
+            Picker("Sort by", selection: $viewModel.sort) {
                 ForEach(ShelfSortOrder.allCases) { order in
-                    Label(order.rawValue, systemImage: order.systemImage).tag(order)
+                    Label(order.rawValue, systemImage: order.systemImage).tag(ShelfViewModel.Sort.standard(order))
+                }
+                // The user's number and date fields, like "Price paid" or "Watched in theaters".
+                ForEach(viewModel.sortableFields) { field in
+                    Label(field.name, systemImage: field.kind.systemImage).tag(ShelfViewModel.Sort.field(field.id))
                 }
             }
         } label: {
             Label("Sort", systemImage: "arrow.up.arrow.down")
         }
-        .accessibilityValue(viewModel.sortOrder.rawValue)
+        .accessibilityValue(viewModel.sortField?.name ?? viewModel.sortOrder.rawValue)
     }
 
     private var filterButton: some View {

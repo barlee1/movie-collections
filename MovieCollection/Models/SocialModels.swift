@@ -130,6 +130,8 @@ nonisolated struct FeedItem: Identifiable, Hashable, Sendable {
     var text: String?
     /// Shelf titles only: DVD, Digital, or Streaming.
     var format: MediaFormat?
+    /// TMDB's poster path. The user's own poster photos are never shared.
+    var posterPath: String? = nil
 
     /// e.g. "Inception (2010)"
     var titleWithYear: String { year.map { "\(title) (\($0))" } ?? title }
@@ -159,7 +161,7 @@ nonisolated enum SocialHandle {
     }
 
     /// The invite link a friend can tap to open the app on your profile,
-    /// e.g. "rewindclub://friend/kylee".
+    /// e.g. "movielibrary://friend/kylee".
     static func inviteURL(for handle: String) -> URL? {
         URL(string: "\(inviteScheme)://friend/\(handle)")
     }
@@ -171,5 +173,5 @@ nonisolated enum SocialHandle {
         return problem(with: handle) == nil ? handle : nil
     }
 
-    static let inviteScheme = "rewindclub"
+    static let inviteScheme = "movielibrary"
 }

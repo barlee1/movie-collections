@@ -67,6 +67,11 @@ final class AppViewModel {
         didSet { settings.set(shelfSortOrder.rawValue, forKey: Self.shelfSortKey) }
     }
     static let shelfSortKey = "shelfSortOrder"
+    /// A number or date custom field the Shelf is sorted by instead, if picked (by `CustomField.id`).
+    var shelfSortFieldID: UUID? {
+        didSet { settings.set(shelfSortFieldID?.uuidString, forKey: Self.shelfSortFieldKey) }
+    }
+    static let shelfSortFieldKey = "shelfSortFieldID"
     /// Whether Tonight suggests film ratings from the youngest viewer's age.
     var suggestsRatingsFromAges: Bool {
         didSet { settings.set(suggestsRatingsFromAges, forKey: Self.ageSuggestionsKey) }
@@ -109,6 +114,7 @@ final class AppViewModel {
         self.remoteCatalog = remoteCatalog
         self.settings = settings
         shelfSortOrder = settings.string(forKey: Self.shelfSortKey).flatMap(ShelfSortOrder.init(rawValue:)) ?? .aToZ
+        shelfSortFieldID = settings.string(forKey: Self.shelfSortFieldKey).flatMap(UUID.init(uuidString:))
         suggestsRatingsFromAges = settings.object(forKey: Self.ageSuggestionsKey) as? Bool ?? true
         includesYouInFamily = settings.object(forKey: Self.includesYouKey) as? Bool ?? true
         showsOwnItSuggestions = settings.object(forKey: Self.ownItKey) as? Bool ?? true
@@ -217,6 +223,7 @@ final class AppViewModel {
         // A fresh start gets the starter lists again.
         _ = perform("add the starter lists") { try store.addStarterLists() }
         shelfSortOrder = .aToZ
+        shelfSortFieldID = nil
         suggestsRatingsFromAges = true
         includesYouInFamily = true
         showsOwnItSuggestions = true

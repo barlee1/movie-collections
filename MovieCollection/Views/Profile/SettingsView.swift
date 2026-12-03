@@ -97,16 +97,16 @@ struct SettingsView: View {
                 Task {
                     switch await social.deleteAccount() {
                     case .deleted:
-                        message = "Your friends account, handle, friendships, and everything you shared were deleted, and Sign in with Apple was turned off for Rewind Club."
+                        message = "Your friends account, handle, friendships, and everything you shared were deleted, and Sign in with Apple was turned off for Movie Library."
                     case .deletedButAppleAccessRemains:
-                        message = "Your friends account, handle, friendships, and everything you shared were deleted. To also turn off Sign in with Apple, open the Settings app › your name › Sign in with Apple › Rewind Club › Stop Using Apple Account."
+                        message = "Your friends account, handle, friendships, and everything you shared were deleted. To also turn off Sign in with Apple, open the Settings app › your name › Sign in with Apple › Movie Library › Stop Using Apple Account."
                     case nil:
                         break
                     }
                 }
             }
         } message: {
-            Text("This deletes your @handle, your friendships, and everything you've shared from iCloud, and turns off Sign in with Apple for Rewind Club. You'll confirm with Apple first. Your shelf on this phone stays. It can't be undone.")
+            Text("This deletes your @handle, your friendships, and everything you've shared from iCloud, and turns off Sign in with Apple for Movie Library. You'll confirm with Apple first. Your shelf on this phone stays. It can't be undone.")
         }
         .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             Button("OK", role: .cancel) {}

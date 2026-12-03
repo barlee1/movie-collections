@@ -1,6 +1,6 @@
-# Rewind Club Roadmap
+# Movie Library Roadmap
 
-Plans for Rewind Club's features, plus what it takes to get it onto TestFlight and the App Store. Milestones 0 to 13 are built; **[Next steps](#next-steps-planned-december-2-2026-built-december-3)** lists what's planned now. Each feature lists what it does, how it would work, what changes in the code, and open questions.
+Plans for Movie Library's features, plus what it takes to get it onto TestFlight and the App Store. Milestones 0 to 13 are built; **[Next steps](#next-steps-planned-december-2-2026-built-december-3)** lists what's planned now. Each feature lists what it does, how it would work, what changes in the code, and open questions.
 
 Effort is a rough guess: **S** is a day or less, **M** is a few days, **L** is a week or more.
 
@@ -70,7 +70,9 @@ Milestones 0 to 7 are built. This is the next round: a testing catch-up, quick f
 | **13. Custom fields** | **Settings › Organizing › Custom fields**: Text, Number, Yes/No, Date, or Choice; rename, change type (values that fit are kept), reorder, delete. Filled-in fields show with the film info, and the Edit form has **Your fields**. The Shelf filter has Yes/No and Choice fields. Spreadsheet export adds a column per field, and import fills a field from a column with its name. |
 | **Data version 5** | `SchemaV5` adds `OwnedTitle.posterPath` and `customPoster` (stored outside the database), `MovieList`, `ListEntry`, `CustomField`, and `CustomFieldValue`. Version 4 is frozen in `Models/SchemaV4.swift`; the upgrade is lightweight and covered by the migration test. |
 
-**Not done, for a later round:** sorting the Shelf by a number or date field, sharing a list with a friend, TMDB posters in the Friends feed (feed items don't carry a poster yet), and "Take a photo" for posters (choosing a photo works). The bundled 200-movie catalog has no poster column; those titles get posters once a TMDB key is set.
+**Added December 3, after the round:** the app is renamed **Movie Library** (Home Screen, camera prompt, all text, invite links are now `movielibrary://`; the bundle ID, iCloud container, and internal type names are unchanged). The Shelf's sort menu lists number and date custom fields (highest or newest first, empty last). Friends feed cards show the movie's TMDB poster (your own poster photos are never shared). **Change poster** has **Take a photo** on devices with a camera. 205 tests pass.
+
+**Not done, for a later round:** sharing a list with a friend, and push notifications for friend requests. Both need real CloudKit testing first. The bundled 200-movie catalog has no poster column; those titles get posters once a TMDB key is set.
 
 ### Milestone 8: Testing catch-up
 
@@ -307,7 +309,7 @@ The goal is to get a beta into testers' hands quickly, then ship improvements as
 **Checked on the iPad Pro 13-inch simulator** in portrait and landscape: Shelf, detail, Tonight, Add, Reviews, Profile, and Settings, with no overlap or crashes.
 
 **Redesigned for iPad (same day).** On iPad full screen or a large window (`usesWideLayout`: regular width and height), the app now:
-- Uses a **sidebar** on the left ("Rewind Club" and the five tabs) instead of the bottom bar.
+- Uses a **sidebar** on the left ("Movie Library" and the five tabs) instead of the bottom bar.
 - Draws everything **two text sizes larger** than the person's own setting.
 - Shows **bigger Shelf posters** (3 across in portrait, 4 in landscape) and a 300 × 450 poster on the detail screen, whose right column opens with the title as a large heading.
 - Puts **Tonight's filters beside a results panel** with the match count, "Pick one for me", and every matching poster, updating as filters change.
@@ -322,7 +324,7 @@ iPhone, iPhone landscape, and narrow iPad windows (Split View) keep the phone la
 | Sign in with Apple | Profile › Friends (or Settings › Account › Set up Friends) shows what Friends does and a **Sign in with Apple** button. Only the name scope is asked for. The Apple user ID is kept on the phone, and at launch the app checks it's still valid, signing out of Friends if it was revoked. The on-phone profile stays as it is, and its name becomes the friends account's name (kept in step when it's edited). The profile photo isn't uploaded. |
 | @handle | After signing in: "Pick your handle", suggested from the profile name. 3 to 20 lowercase letters, numbers, or underscores, and unique (each handle is its own CloudKit record, so a second claim fails). Can't be changed later. |
 | Mutual friends | **Find people** looks up an exact @handle. Only Public accounts are found, unless you opened their invite link or they asked you first. **Add friend** sends a request; they **Accept** or **Decline** under **Requests (n)**. Requests you sent can be cancelled. Friends can be removed. |
-| Invite links | **Invite** shares `rewindclub://friend/<handle>` through the share sheet. Tapping it opens Friends with that person ready to add, even if they're Friends only. |
+| Invite links | **Invite** shares `movielibrary://friend/<handle>` through the share sheet. Tapping it opens Friends with that person ready to add, even if they're Friends only. |
 | Feed | Newest first: reviews (the dark review card, with stars and text), watches ("Watched Paddington 2 (2017)" with the note), and shelf titles ("Added Arrival (2016) · DVD"). Pull to refresh. |
 | Sharing | Settings › Account › Friends: **Friends only** (default) or **Public**, and switches for reviews and ratings, shelf, and watch activity (all on). The shelf is republished two seconds after any change, sending only what changed; turning a switch off removes those items. Up to 100 recent watches are shared. Who watched with you, family ratings, locations, loans, tags, and services are never sent. |
 | Report and block | Every person and feed item has **Report** (an email to `AppInfo.feedbackEmail` with their handle and the item) and **Block** (hides them both ways and stops requests, after a confirmation). Report appears once the feedback email is set. |
@@ -376,7 +378,7 @@ All the code work is done. What's left needs your Apple and TMDB accounts. Follo
 
 1. **Join the Apple Developer Program.** It costs $99 a year. In Xcode, sign in under Settings › Accounts, then pick your team under the target's Signing & Capabilities.
 
-2. **Choose the final bundle ID before the first upload.** It's currently `brownk1.MovieCollection`. An App Store app record is tied to its bundle ID forever, so pick the real one now, for example `com.kyleebrown.rewindclub`. The project and target can keep the name "MovieCollection". Only the bundle ID and display name matter to users.
+2. **Choose the final bundle ID before the first upload.** It's currently `brownk1.MovieCollection`. An App Store app record is tied to its bundle ID forever, so pick the real one now, for example `com.kyleebrown.movielibrary`. The project and target can keep the name "MovieCollection". Only the bundle ID and display name matter to users.
 
 3. **Replace the hard-coded "Ella Lauren" user.** Right now every tester would see Ella's photo, name, and 30 seeded movies.
    - Add a short onboarding flow covering your name, an optional photo, and which streaming services you pay for. The services part reuses the new subscriptions sheet.
@@ -411,7 +413,7 @@ All the code work is done. What's left needs your Apple and TMDB accounts. Follo
 
 ### Uploading a beta
 
-1. Create the app in App Store Connect under My Apps, then the plus button. Use the final bundle ID and the name "Rewind Club". Check that the name is available, since App Store names must be unique.
+1. Create the app in App Store Connect under My Apps, then the plus button. Use the final bundle ID and the name "Movie Library". Check that the name is available, since App Store names must be unique.
 2. In Xcode, choose "Any iOS Device" as the destination. Then choose Product › Archive, then Distribute App › App Store Connect › Upload.
 3. **Internal testing.** You can invite up to 100 people on your App Store Connect team with no review. It's best for the first round.
 4. **External testing.** You can invite up to 10,000 people with a public link. The first build needs a quick Beta App Review, usually about a day. Fill in the beta description, what to test, and a feedback email.
@@ -504,7 +506,7 @@ The DVD disc icon is fine, since it already reads as a thing you own.
 - **Now, with no API needed.** The button opens a YouTube search for "<title> <year> official trailer". It works for every title, including hand-entered ones.
 - **Later, with the TMDB catalog.** TMDB's videos endpoint gives the exact official trailer for each movie, so the button can open that video directly.
 - The link opens in the YouTube app if it's installed, otherwise in Safari.
-- **Optional extra.** An in-app player using `SafariViewController`, so viewers stay in Rewind Club, plus a "Trailer night" mode on Tonight that queues trailers for the matching movies.
+- **Optional extra.** An in-app player using `SafariViewController`, so viewers stay in Movie Library, plus a "Trailer night" mode on Tonight that queues trailers for the matching movies.
 
 **Code changes**
 - Add `TitleDisplay.trailerURL(title:year:)`, next to the existing `imdbURL`.

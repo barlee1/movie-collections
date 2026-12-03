@@ -171,6 +171,33 @@ struct CustomFieldTests {
         #expect(shelf.filters.activeCount == 1)
     }
 
+    @Test("The Shelf sorts by a number field, highest first, empty values last, and remembers it")
+    func shelfSort() async throws {
+        let appModel = try await TestSupport.makeAppModel()
+        let apollo = try #require(appModel.titles.first { $0.title == "Apollo 13" })
+        let up = try #require(appModel.titles.first { $0.title == "Up" })
+        let price = try #require(appModel.addCustomField(named: "Price paid", kind: .number))
+        _ = appModel.addCustomField(named: "Region", kind: .text)
+        appModel.setCustomValue(CustomValueDraft(number: 5), for: price, on: apollo)
+        appModel.setCustomValue(CustomValueDraft(number: 20), for: price, on: up)
+
+        let shelf = ShelfViewModel(appModel: appModel)
+        #expect(shelf.sortableFields.map(\.name) == ["Price paid"], "Only number and date fields sort")
+        shelf.sort = .field(price.id)
+        #expect(shelf.visibleTitles.prefix(2).map(\.title) == ["Up", "Apollo 13"])
+        #expect(shelf.sortSummary == "Sorted by price paid")
+        #expect(appModel.shelfSortFieldID == price.id)
+
+        shelf.sort = .standard(.recentlyAdded)
+        #expect(appModel.shelfSortFieldID == nil)
+        #expect(shelf.sortField == nil)
+
+        // Deleting the field falls back to the standard order.
+        shelf.sort = .field(price.id)
+        appModel.deleteCustomField(price)
+        #expect(shelf.sort == .standard(.recentlyAdded))
+    }
+
     @Test("Spreadsheet cells are read as the field's type", arguments: [
         ("yes", CustomFieldKind.yesNo, CustomValueDraft(flag: true)),
         ("N", .yesNo, CustomValueDraft(flag: false)),

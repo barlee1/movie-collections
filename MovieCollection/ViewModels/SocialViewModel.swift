@@ -378,15 +378,17 @@ final class SocialViewModel {
         var items: [FeedItem] = []
         for title in titles {
             let key = itemKey(for: title)
+            let poster = title.posterPath.flatMap { $0.isEmpty ? nil : $0 }
             if sharing.reviews, let review = title.review {
                 items.append(FeedItem(
                     id: "review-\(key)", ownerID: ownerID, kind: .review, title: title.title, year: title.year,
-                    date: review.date, rating: review.rating, text: review.text.trimmed.isEmpty ? nil : review.text.trimmed))
+                    date: review.date, rating: review.rating, text: review.text.trimmed.isEmpty ? nil : review.text.trimmed,
+                    posterPath: poster))
             }
             if sharing.shelf {
                 items.append(FeedItem(
                     id: "shelf-\(key)", ownerID: ownerID, kind: .shelf, title: title.title, year: title.year,
-                    date: title.dateAdded, format: title.format))
+                    date: title.dateAdded, format: title.format, posterPath: poster))
             }
         }
         if sharing.watchActivity {
@@ -397,7 +399,8 @@ final class SocialViewModel {
                 items.append(FeedItem(
                     id: "watch-\(itemKey(for: title))-\(Int(watch.date.timeIntervalSince1970))", ownerID: ownerID, kind: .watch,
                     title: title.title, year: title.year, date: watch.date,
-                    text: watch.note.trimmed.isEmpty ? nil : watch.note.trimmed))
+                    text: watch.note.trimmed.isEmpty ? nil : watch.note.trimmed,
+                    posterPath: title.posterPath.flatMap { $0.isEmpty ? nil : $0 }))
             }
         }
         return items
@@ -429,7 +432,7 @@ final class SocialViewModel {
         components.scheme = "mailto"
         components.path = email
         components.queryItems = [
-            URLQueryItem(name: "subject", value: "Rewind Club report: @\(person.handle)"),
+            URLQueryItem(name: "subject", value: "Movie Library report: @\(person.handle)"),
             URLQueryItem(name: "body", value: lines.joined(separator: "\n")),
         ]
         return components.url

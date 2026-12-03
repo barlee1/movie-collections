@@ -2,7 +2,7 @@
 //  AppleSignInRevoker.swift
 //  MovieCollection
 //
-//  Purpose: Stops Rewind Club's Sign in with Apple access when someone
+//  Purpose: Stops Movie Library's Sign in with Apple access when someone
 //  deletes their friends account (App Store guideline 5.1.1(v)). It asks the
 //  person to confirm with Apple, which gives a fresh one-time code, and
 //  sends that code to the revoke-apple-signin function (in /supabase), which

@@ -55,7 +55,7 @@ nonisolated enum SocialError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .noICloud:
-            "Sign in to iCloud in the Settings app to use Friends. Rewind Club keeps your friends account in iCloud."
+            "Sign in to iCloud in the Settings app to use Friends. Movie Library keeps your friends account in iCloud."
         case .handleTaken:
             "That handle is taken. Try another one."
         case .notFound:
@@ -97,7 +97,8 @@ actor InMemorySocialService: SocialService {
             FeedItem(
                 id: "review-inception", ownerID: "Account_sam", kind: .review, title: "Inception", year: 2010,
                 date: .now.addingTimeInterval(-day), rating: 4.5,
-                text: "Still the best heist movie. The hallway fight holds up."),
+                text: "Still the best heist movie. The hallway fight holds up.",
+                posterPath: "/oYuLEt3zVCKq57qu2F8dT7NIa6f.jpg"),
             FeedItem(
                 id: "watch-paddington", ownerID: "Account_sam", kind: .watch, title: "Paddington 2", year: 2017,
                 date: .now.addingTimeInterval(-2 * day), text: "Family movie night"),

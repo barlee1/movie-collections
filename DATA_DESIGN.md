@@ -1,6 +1,6 @@
-# Rewind Club — Data Design
+# Movie Library — Data Design
 
-Rewind Club stores its data on the device with **SwiftData** (current schema: `SchemaV5`).
+Movie Library stores its data on the device with **SwiftData** (current schema: `SchemaV5`).
 The user's profile and settings are saved in **UserDefaults**. The optional Friends feature
 keeps accounts, friendships, and shared items in **CloudKit's public database** (see
 [Friends data in CloudKit](#friends-data-in-cloudkit)). Catalog movies come from the

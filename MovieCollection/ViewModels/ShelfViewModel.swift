@@ -120,11 +120,50 @@ final class ShelfViewModel {
         set { appModel.shelfSortOrder = newValue }
     }
 
+    /// One of the standard orders, or a number or date custom field.
+    enum Sort: Hashable {
+        case standard(ShelfSortOrder)
+        case field(UUID)
+    }
+
+    /// Number and date fields, which the Shelf can sort by.
+    var sortableFields: [CustomField] {
+        appModel.customFields.filter { $0.kind == .number || $0.kind == .date }
+    }
+
+    /// The custom field the Shelf is sorted by, if it still exists and can be sorted.
+    var sortField: CustomField? {
+        guard let id = appModel.shelfSortFieldID else { return nil }
+        return sortableFields.first { $0.id == id }
+    }
+
+    /// The sort menu's choice. Picking a standard order clears the field sort.
+    var sort: Sort {
+        get { sortField.map { .field($0.id) } ?? .standard(sortOrder) }
+        set {
+            switch newValue {
+            case .standard(let order):
+                appModel.shelfSortFieldID = nil
+                sortOrder = order
+            case .field(let id):
+                appModel.shelfSortFieldID = id
+            }
+        }
+    }
+
+    /// The short note under the title, e.g. "Sorted by price paid".
+    var sortSummary: String? {
+        if let sortField { return "Sorted by \(sortField.name.lowercased())" }
+        return sortOrder.summary
+    }
+
     // MARK: - Results
 
     /// The shelf as searched, filtered, and sorted.
     var visibleTitles: [OwnedTitle] {
-        Self.sorted(appModel.titles.filter(matches), by: sortOrder)
+        let matching = appModel.titles.filter(matches)
+        if let sortField { return Self.sorted(matching, by: sortField) }
+        return Self.sorted(matching, by: sortOrder)
     }
 
     /// Whether any search text, token, scope, or filter is narrowing the shelf.
@@ -186,6 +225,22 @@ final class ShelfViewModel {
     }
 
     // MARK: - Sorting
+
+    /// Highest number or newest date first. Titles without a value go last, A to Z.
+    static func sorted(_ titles: [OwnedTitle], by field: CustomField) -> [OwnedTitle] {
+        func key(_ title: OwnedTitle) -> Double? {
+            guard let value = title.customValue(for: field) else { return nil }
+            return field.kind == .date ? value.date?.timeIntervalSinceReferenceDate : value.number
+        }
+        return titles.sorted { first, second in
+            switch (key(first), key(second)) {
+            case (nil, nil): return alphabetical(first, second)
+            case (nil, _): return false
+            case (_, nil): return true
+            case let (a?, b?): return a == b ? alphabetical(first, second) : a > b
+            }
+        }
+    }
 
     static func sorted(_ titles: [OwnedTitle], by order: ShelfSortOrder) -> [OwnedTitle] {
         titles.sorted { first, second in

@@ -152,8 +152,8 @@ struct FriendsView: View {
             if let handle = social.account?.handle, let url = SocialHandle.inviteURL(for: handle) {
                 ShareLink(
                     item: url,
-                    subject: Text("Be my friend on Rewind Club"),
-                    message: Text("Add me on Rewind Club: @\(handle)")
+                    subject: Text("Be my friend on Movie Library"),
+                    message: Text("Add me on Movie Library: @\(handle)")
                 ) {
                     Label("Invite", systemImage: "square.and.arrow.up")
                 }
@@ -533,10 +533,15 @@ private struct FeedItemCard: View {
         if item.kind == .review {
             VStack(alignment: .leading, spacing: 10) {
                 header
-                Text(item.titleWithYear)
-                    .font(Theme.Fonts.heading(19, relativeTo: .headline))
-                if let rating = item.rating {
-                    StarRatingView(rating: rating, onColor: Theme.Colors.starOnDark, offColor: Theme.Colors.starOffOnDark)
+                HStack(alignment: .top, spacing: 12) {
+                    poster(width: 56, height: 84)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(item.titleWithYear)
+                            .font(Theme.Fonts.heading(19, relativeTo: .headline))
+                        if let rating = item.rating {
+                            StarRatingView(rating: rating, onColor: Theme.Colors.starOnDark, offColor: Theme.Colors.starOffOnDark)
+                        }
+                    }
                 }
                 if let text = item.text {
                     Text(text)
@@ -550,16 +555,31 @@ private struct FeedItemCard: View {
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 header
-                Text(summary)
-                    .font(Theme.Fonts.body(15, relativeTo: .subheadline))
-                if let note = item.text {
-                    Text(note)
-                        .font(Theme.Fonts.body(13, relativeTo: .footnote))
-                        .foregroundStyle(Theme.Colors.textMuted)
+                HStack(alignment: .top, spacing: 10) {
+                    poster(width: 36, height: 54)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(summary)
+                            .font(Theme.Fonts.body(15, relativeTo: .subheadline))
+                        if let note = item.text {
+                            Text(note)
+                                .font(Theme.Fonts.body(13, relativeTo: .footnote))
+                                .foregroundStyle(Theme.Colors.textMuted)
+                        }
+                    }
                 }
             }
             .cardStyle(bordered: true)
         }
+    }
+
+    /// The movie's TMDB poster, or its letter tile.
+    private func poster(width: CGFloat, height: CGFloat) -> some View {
+        PosterArt(
+            title: item.title, letter: TitleDisplay.posterLetter(for: item.title),
+            source: PosterImage.url(path: item.posterPath, width: .grid).map(PosterSource.url) ?? .none
+        )
+        .frame(width: width, height: height)
+        .clipShape(.rect(cornerRadius: Theme.Radius.sm))
     }
 
     /// e.g. "Watched Paddington 2 (2017)" or "Added Arrival (2016) on DVD"

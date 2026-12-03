@@ -1,6 +1,6 @@
 // revoke-apple-signin
 //
-// Called by Rewind Club when someone deletes their friends account. App Store
+// Called by Movie Library when someone deletes their friends account. App Store
 // guideline 5.1.1(v) asks apps that use Sign in with Apple to revoke the
 // user's tokens when their account is deleted. That call must be signed with
 // the Sign in with Apple private key, which can't ship inside the app, so it
@@ -68,7 +68,7 @@ Deno.serve(async (request) => {
   const tokenType = tokens.refresh_token ? "refresh_token" : "access_token";
   if (!token) return json({ error: "Apple didn't return a token." }, 502);
 
-  // 2. Revoke it. This also removes Rewind Club from the person's
+  // 2. Revoke it. This also removes Movie Library from the person's
   //    "Sign in with Apple" list in their Apple Account settings.
   const revokeResponse = await fetch(`${APPLE}/auth/revoke`, {
     method: "POST",

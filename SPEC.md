@@ -1,4 +1,4 @@
-# Rewind Club — Product Spec (Draft)
+# Movie Library — Product Spec (Draft)
 
 **Status:** Draft, updated December 2, 2026
 **Platform:** iPhone and iPad, iOS 27 or later
@@ -9,7 +9,7 @@
 
 ## 1. Overview
 
-Rewind Club is an iPhone app for keeping track of the movies and shows you have, whether they're on disc, owned digitally, or on a streaming service. It records what you've watched, what you thought of it, and where each DVD actually is. When the household can't decide what to watch, **Tonight** picks something from your shelf that fits the mood and the people watching.
+Movie Library is an iPhone app for keeping track of the movies and shows you have, whether they're on disc, owned digitally, or on a streaming service. It records what you've watched, what you thought of it, and where each DVD actually is. When the household can't decide what to watch, **Tonight** picks something from your shelf that fits the mood and the people watching.
 
 Everything is stored on the phone and the app works offline. The one exception is Friends (Milestone 5), which is optional and keeps accounts and shared items in iCloud through CloudKit.
 
@@ -161,7 +161,7 @@ Status key: **Built** = in the app now. **Planned** = designed but not built yet
 | SO-7 | Public or Friends only account (default Friends only). Friends only hides you from search. Either way, only friends can read what's shared, enforced by iCloud sharing. | Built |
 | SO-8 | Report content (goes to the feedback email) and block people in the app. | Built (Report needs the email) |
 | SO-9 | Delete your account from inside the app, revoking Sign in with Apple. | Built (revocation needs the function deployed) |
-| SO-10 | Invite links (`rewindclub://friend/<handle>`) shared from the share sheet. | Built |
+| SO-10 | Invite links (`movielibrary://friend/<handle>`) shared from the share sheet. | Built |
 | SO-11 | Family data, locations, loans, tags, services, and the profile photo are never shared. | Built |
 
 ---

@@ -79,10 +79,10 @@ struct SocialHandleTests {
     @Test("Invite links round-trip, and other links are ignored")
     func invites() throws {
         let url = try #require(SocialHandle.inviteURL(for: "kylee"))
-        #expect(url.absoluteString == "rewindclub://friend/kylee")
+        #expect(url.absoluteString == "movielibrary://friend/kylee")
         #expect(SocialHandle.handle(fromInvite: url) == "kylee")
         #expect(SocialHandle.handle(fromInvite: URL(string: "https://example.com/friend/kylee")!) == nil)
-        #expect(SocialHandle.handle(fromInvite: URL(string: "rewindclub://friend/no")!) == nil, "Too short to be a handle")
+        #expect(SocialHandle.handle(fromInvite: URL(string: "movielibrary://friend/no")!) == nil, "Too short to be a handle")
     }
 }
 
@@ -104,6 +104,12 @@ struct SharedItemsTests {
         #expect(all.contains { $0.kind == .watch && $0.title == "Up" && $0.text == "Movie night" })
         #expect(!all.contains { $0.text?.contains("Sam") == true }, "Who watched isn't shared")
         #expect(Set(all.map(\.id)).count == all.count, "Every item has its own ID")
+
+        // TMDB posters are shared; the user's own poster photo never is.
+        appModel.setCustomPoster(Data([1, 2, 3]), on: up)
+        up.posterPath = "/up.jpg"
+        let withPoster = SocialViewModel.sharedItems(from: appModel.titles, ownerID: "me", sharing: .all)
+        #expect(withPoster.filter { $0.title == "Up" }.allSatisfy { $0.posterPath == "/up.jpg" })
 
         let reviewsOnly = SocialViewModel.sharedItems(
             from: appModel.titles, ownerID: "me", sharing: SocialSharing(reviews: true, shelf: false, watchActivity: false))

@@ -1,8 +1,8 @@
-# Rewind Club Privacy Policy
+# Movie Library Privacy Policy
 
 _Last updated: December 2, 2026_
 
-Rewind Club helps you keep track of the movies and shows you own or stream, and what you thought of them. This policy explains what the app does with your information.
+Movie Library helps you keep track of the movies and shows you own or stream, and what you thought of them. This policy explains what the app does with your information.
 
 ## The short version
 
@@ -31,17 +31,17 @@ Friends uses **Sign in with Apple** and Apple's **iCloud (CloudKit)**. Nothing i
 - Your display name (from your profile) and your @handle.
 - Whether your account is Public or Friends only, and your sharing switches.
 - Your friend requests, friendships, declines, and blocks.
-- What you choose to share, each with its own switch in Settings › Account: your reviews and star ratings, the titles on your shelf (title, year, format, and date added), and your watch activity (title, date, and the note on that watch, up to your 100 most recent).
+- What you choose to share, each with its own switch in Settings › Account: your reviews and star ratings, the titles on your shelf (title, year, format, and date added), and your watch activity (title, date, and the note on that watch, up to your 100 most recent). Each shared item includes the movie's TMDB poster link, never a poster photo you took or chose.
 
 **What's never shared:** your profile photo, your streaming services, where your discs are or who borrowed them, your tags, and anything about family members, including who watched with you and their ratings.
 
 **Who can see it.**
 - **What you share** (reviews, shelf, watch activity) is kept in a private zone in **your own iCloud**, shared through iCloud only with your current friends. iCloud itself blocks everyone else, and when you remove or block a friend, their access is taken away.
-- **Your account basics** (display name, @handle, Public or Friends only, which kinds of things you share) and **friend requests and friendships** are kept in the app's public iCloud database, so people can find you and send requests. Other Rewind Club users can see these, but not what you share. Only Public accounts appear in @handle search.
+- **Your account basics** (display name, @handle, Public or Friends only, which kinds of things you share) and **friend requests and friendships** are kept in the app's public iCloud database, so people can find you and send requests. Other Movie Library users can see these, but not what you share. Only Public accounts appear in @handle search.
 
 **Your Apple ID.** Sign in with Apple gives the app a private identifier for you. The app keeps it on your device to remember that you're signed in. Your email address isn't requested.
 
-**Turning it off.** Switch off any kind of sharing and it's removed from iCloud the next time the app syncs. **Settings › Account › Delete friends account** deletes your handle, friendships, and everything you shared, and turns off Sign in with Apple for Rewind Club. To do that last part, the app sends a one-time code from Apple to our server, which asks Apple to revoke the app's access. The server doesn't store the code or anything else. Deleting the app or using "Delete all data" doesn't delete your friends account; use that button.
+**Turning it off.** Switch off any kind of sharing and it's removed from iCloud the next time the app syncs. **Settings › Account › Delete friends account** deletes your handle, friendships, and everything you shared, and turns off Sign in with Apple for Movie Library. To do that last part, the app sends a one-time code from Apple to our server, which asks Apple to revoke the app's access. The server doesn't store the code or anything else. Deleting the app or using "Delete all data" doesn't delete your friends account; use that button.
 
 **Reports.** If you report someone, your email app opens with a message to us that includes their handle and the item you reported. We review reports by hand and can remove content or accounts.
 
@@ -64,7 +64,7 @@ Spreadsheets and Letterboxd exports you import are read on your device to add or
 
 ## Children
 
-Rewind Club isn't directed at children under 13 and doesn't knowingly collect information from them.
+Movie Library isn't directed at children under 13 and doesn't knowingly collect information from them.
 
 ## Changes
 

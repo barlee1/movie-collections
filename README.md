@@ -1,4 +1,4 @@
-# Rewind Club
+# Movie Library
 
 An iPhone app for keeping track of the movies and shows you own on disc, own digitally, or stream: what you've watched, what you thought of it, and where the DVD actually is. When you can't decide, **Lists**
 - Starts with Want to watch and Watched; make your own, like "Show Babe these movies". Any movie can go on a list, on your shelf or not.
