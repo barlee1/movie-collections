@@ -197,13 +197,50 @@ struct OnlineCatalogTests {
 @MainActor
 struct SchemaTests {
 
-    @Test("The store uses version 1 of the schema with its migration plan")
+    @Test("The store uses the newest schema version, with every older one in the migration plan")
     func versionedStore() throws {
         #expect(SchemaV1.versionIdentifier == Schema.Version(1, 0, 0))
-        #expect(RewindClubMigrationPlan.schemas.count == 1)
+        #expect(SchemaV5.versionIdentifier == Schema.Version(5, 0, 0))
+        #expect(RewindClubMigrationPlan.schemas.count == 5)
         let container = try CollectionStore.makeContainer(inMemory: true)
         let entityNames = Set(container.schema.entities.map(\.name))
-        #expect(entityNames == ["OwnedTitle", "Review"])
+        #expect(entityNames == [
+            "OwnedTitle", "Review", "WatchEvent", "StorageLocation", "Tag", "FamilyMember", "FamilyRating",
+            "MovieList", "ListEntry", "CustomField", "CustomFieldValue",
+        ])
+    }
+
+    @Test("A version 1 store opens as the newest version with titles, reviews, and watch dates kept")
+    func migratesFromVersion1() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "Migration-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appending(path: "shelf.store")
+        let watched = Date.calendarDate(2025, 6, 1)
+
+        // Write a shelf the way the first release did.
+        do {
+            let old = try ModelContainer(
+                for: Schema(versionedSchema: SchemaV1.self),
+                configurations: ModelConfiguration(url: url, cloudKitDatabase: .none))
+            let context = ModelContext(old)
+            let title = SchemaV1.OwnedTitle(title: "Old Favorite", format: .dvd)
+            title.lastWatched = watched
+            let review = SchemaV1.Review(rating: 4, text: "Still great", date: .now)
+            title.review = review
+            context.insert(title)
+            try context.save()
+        }
+
+        // Open it with today's app, which upgrades it step by step.
+        let store = CollectionStore(container: try CollectionStore.makeContainer(url: url))
+        try store.upgradeLegacyData()
+        let title = try #require(try store.allTitles().first)
+        #expect(title.title == "Old Favorite")
+        #expect(title.review?.text == "Still great")
+        #expect(title.watchCount == 1, "The old watched date became the first watch")
+        #expect(title.lastWatched == watched)
+        #expect(title.storageLocation?.role == .shelf, "DVDs land on the Shelf")
     }
 
     @Test("Titles and reviews save and load through the versioned store")

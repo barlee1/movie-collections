@@ -4,7 +4,7 @@
 //
 //  Purpose: State for the Shelf tab: the standard iOS search (one box that
 //  searches title, director, cast, genre, year, and tags, plus suggestion tokens),
-//  the review scopes, the filter sheet, and the sort order.
+//  the watched scopes, the filter sheet, and the sort order.
 //  Used in: ShelfView, ShelfFilterSheet.
 //
 
@@ -66,11 +66,11 @@ struct ShelfSearchToken: Identifiable, Hashable {
 @Observable
 final class ShelfViewModel {
 
-    /// The All / Not reviewed / Reviewed scopes.
+    /// The All / Not watched / Watched scopes. Watched means at least one logged watch.
     enum SeenFilter: String, CaseIterable, Identifiable {
         case all = "All"
-        case notReviewed = "Not reviewed"
-        case reviewed = "Reviewed"
+        case notWatched = "Not watched"
+        case watched = "Watched"
 
         var id: String { rawValue }
     }
@@ -88,11 +88,14 @@ final class ShelfViewModel {
         var notSeenByIDs: Set<UUID> = []
         /// Titles the user hasn't watched, picked from "Not seen by" with their profile name.
         var notSeenByYou = false
+        /// Yes/No and Choice custom fields, by `CustomField.id`: titles whose
+        /// value is any of the picked ones, e.g. Steelbook: ["Yes"].
+        var customValues: [UUID: Set<String>] = [:]
 
         /// How many filters are on, shown as the badge on the Filter button.
         var activeCount: Int {
             formats.count + services.count + ratings.count + locationIDs.count + tagIDs.count + notSeenByIDs.count
-                + (notSeenByYou ? 1 : 0)
+                + (notSeenByYou ? 1 : 0) + customValues.values.reduce(0) { $0 + $1.count }
         }
     }
 
@@ -132,8 +135,8 @@ final class ShelfViewModel {
     private func matches(_ title: OwnedTitle) -> Bool {
         switch seen {
         case .all: break
-        case .notReviewed: if title.isReviewed { return false }
-        case .reviewed: if !title.isReviewed { return false }
+        case .notWatched: if title.isWatched { return false }
+        case .watched: if !title.isWatched { return false }
         }
         if !filters.formats.isEmpty, !filters.formats.contains(title.format) { return false }
         if !filters.services.isEmpty {
@@ -150,6 +153,10 @@ final class ShelfViewModel {
         if !filters.notSeenByIDs.isEmpty {
             let picked = appModel.familyMembers.filter { filters.notSeenByIDs.contains($0.id) }
             if picked.contains(where: { title.hasBeenSeen(by: $0) }) { return false }
+        }
+        for (fieldID, picked) in filters.customValues where !picked.isEmpty {
+            let value = title.customValues.first { $0.field?.id == fieldID }?.displayText
+            guard let value, picked.contains(value) else { return false }
         }
         if !tokens.allSatisfy({ Self.title(title, matches: $0) }) { return false }
         return Self.title(title, containsText: query)
@@ -238,11 +245,11 @@ final class ShelfViewModel {
 
     // MARK: - Labels
 
-    /// e.g. "30 titles · 28 not reviewed yet"
+    /// e.g. "30 titles · 19 not watched yet"
     var subtitle: String {
         let total = appModel.titles.count
-        let notReviewed = appModel.titles.filter { !$0.isReviewed }.count
-        return "\(total) \(total == 1 ? "title" : "titles") · \(notReviewed) not reviewed yet"
+        let notWatched = appModel.titles.filter { !$0.isWatched }.count
+        return "\(total) \(total == 1 ? "title" : "titles") · \(notWatched) not watched yet"
     }
 
     /// e.g. "Show 12 titles"
@@ -284,6 +291,17 @@ final class ShelfViewModel {
     /// Tags used on at least one title.
     var tagOptions: [Tag] {
         appModel.tags.filter { !$0.titles.isEmpty }
+    }
+
+    /// Yes/No and Choice fields, with the values to filter by.
+    var customFieldOptions: [(field: CustomField, values: [String])] {
+        appModel.customFields.compactMap { field in
+            switch field.kind {
+            case .yesNo: (field, ["Yes", "No"])
+            case .choice where !field.options.isEmpty: (field, field.options)
+            default: nil
+            }
+        }
     }
 
     /// Film ratings that appear on the shelf.

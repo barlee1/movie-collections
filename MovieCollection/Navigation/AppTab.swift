@@ -12,7 +12,7 @@ enum AppTab: String, CaseIterable, Identifiable, Hashable {
     case shelf
     case tonight
     case add
-    case reviews
+    case lists
     case profile
 
     var id: String { rawValue }
@@ -22,7 +22,7 @@ enum AppTab: String, CaseIterable, Identifiable, Hashable {
         case .shelf: "Shelf"
         case .tonight: "Tonight"
         case .add: "Add"
-        case .reviews: "Reviews"
+        case .lists: "Lists"
         case .profile: "Profile"
         }
     }
@@ -33,7 +33,7 @@ enum AppTab: String, CaseIterable, Identifiable, Hashable {
         case .shelf: "books.vertical"
         case .tonight: "play.circle"
         case .add: "plus"
-        case .reviews: "text.bubble"
+        case .lists: "list.bullet.rectangle"
         case .profile: "person.crop.circle"
         }
     }

@@ -134,24 +134,28 @@ struct AddTitleViewModelTests {
 @MainActor
 struct EditTitleViewModelTests {
 
-    @Test("Saves location, rating, and watched date")
+    @Test("Saves format, service, film rating, and a loan")
     func savesDetails() async throws {
         let appModel = try await TestSupport.makeAppModel()
         let apollo = try #require(appModel.titles.first { $0.title == "Apollo 13" })
         let edit = EditTitleViewModel(title: apollo, appModel: appModel)
-        #expect(!edit.hasWatched)
+        #expect(edit.location?.role == .shelf, "DVDs start on the Shelf")
 
-        edit.format = .streaming
-        #expect(!edit.canSave)
-        edit.service = .netflix
+        edit.location = try #require(appModel.location(.loanedOut))
+        edit.loanedTo = "  Sam "
         edit.filmRating = .pg13
-        edit.hasWatched = true
         #expect(edit.save())
+        #expect(apollo.filmRating == .pg13)
+        #expect(apollo.isLoanedOut)
+        #expect(apollo.loanedTo == "Sam")
 
+        let streaming = EditTitleViewModel(title: apollo, appModel: appModel)
+        streaming.format = .streaming
+        #expect(!streaming.canSave, "Streaming needs a service")
+        streaming.service = .netflix
+        #expect(streaming.save())
         #expect(apollo.format == .streaming)
         #expect(apollo.service == .netflix)
-        #expect(apollo.filmRating == .pg13)
-        #expect(apollo.lastWatched != nil)
     }
 
     @Test("Creates, updates, and deletes Ella's review")

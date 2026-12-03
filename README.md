@@ -1,15 +1,18 @@
 # Rewind Club
 
-An iPhone app for keeping track of the movies and shows you own on disc, own digitally, or stream: what you've watched, what you thought of it, and where the DVD actually is. When you can't decide, **Tonight** picks something from your shelf that fits the mood.
+An iPhone app for keeping track of the movies and shows you own on disc, own digitally, or stream: what you've watched, what you thought of it, and where the DVD actually is. When you can't decide, **Lists**
+- Starts with Want to watch and Watched; make your own, like "Show Babe these movies". Any movie can go on a list, on your shelf or not.
 
-Built with SwiftUI and SwiftData, following MVVM. Everything is stored on the device, and the app works offline.
+**Tonight** picks something from your shelf that fits the mood.
+
+Built with SwiftUI and SwiftData, following MVVM. Your shelf is stored on the device, and the app works offline. The optional Friends feature uses Sign in with Apple and CloudKit.
 
 ## Features
 
 **Your shelf**
-- A poster grid of everything you have: DVD, digital, or streaming, with the service it's on.
-- Standard iOS search across title, director, cast, genre, year, and tags, with suggestion tokens and All / Not reviewed / Reviewed scopes.
-- Filters for format, service, film rating, location, and tags.
+- A poster grid of everything you have (TMDB posters, or your own photo): DVD, digital, or streaming, with the service it's on.
+- Standard iOS search across title, director, cast, genre, year, and tags, with suggestion tokens and All / Not watched / Watched scopes.
+- Filters for format, service, film rating, location, tags, and your own custom fields.
 - Sorting: A to Z, last watched, recently added, or your rating.
 - Tap a poster to zoom straight into the title's details.
 
@@ -21,13 +24,24 @@ Built with SwiftUI and SwiftData, following MVVM. Everything is stored on the de
 
 **For each title**
 - **Watch history:** a one-tap check-off, plus every watch logged with its own date and note.
-- **Reviews:** half-star ratings and notes, all collected on the Reviews tab.
+- **Reviews:** half-star ratings and notes, all collected under Profile › Your reviews.
+- **Custom fields:** track anything across every title, like "Region" or "Steelbook".
+- **Loan out** in one tap, and **Edit** as a full-screen form.
 - **Where it is:** Shelf, Loaned out (who has it and since when, with Mark returned), or your own places.
 - **Tags:** your own, like "Christmas" or "Date night", in colors from the theme.
 - **Watch trailer** and IMDb links.
 
+**Lists**
+- Starts with Want to watch and Watched; make your own, like "Show Babe these movies". Any movie can go on a list, on your shelf or not.
+
 **Tonight**
 - Filter by mood, genre, runtime, format, tags, film rating (handy with kids), whether you've reviewed it, and your own star rating. Then **Pick one for me**.
+
+**Friends**
+- Sign in with Apple, pick a @handle, and add friends by handle or invite link. Friends are two-way: a request and an accept.
+- A feed of friends' reviews, watches, and new titles.
+- Friends only (default) or Public, plus separate switches for sharing reviews, your shelf, and watch activity. Family data is never shared.
+- Report and block anyone, and delete your friends account in Settings.
 
 **Profile and Settings**
 - Try everything as a guest first; sign in later. Signing in keeps everything you added.
@@ -37,7 +51,7 @@ Built with SwiftUI and SwiftData, following MVVM. Everything is stored on the de
 ## Requirements
 
 - Xcode 27 or later
-- iOS 27 or later, iPhone only
+- iOS 27 or later, iPhone and iPad
 
 ## Getting started
 

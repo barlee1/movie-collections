@@ -117,8 +117,15 @@ private struct ShelfContent: View {
     @Environment(\.cardZoomNamespace) private var cardZoomNamespace
     @Environment(\.isSearching) private var isSearching
 
-    /// Two posters across in portrait; more fit as the screen widens (landscape).
-    private let columns = [GridItem(.adaptive(minimum: 150, maximum: 220), spacing: 14)]
+    @Environment(\.usesWideLayout) private var usesWideLayout
+
+    /// Two posters across on iPhone in portrait; more fit as the screen widens.
+    /// iPad uses bigger posters with more room between them.
+    private var columns: [GridItem] {
+        usesWideLayout
+            ? [GridItem(.adaptive(minimum: 210, maximum: 300), spacing: 22)]
+            : [GridItem(.adaptive(minimum: 150, maximum: 220), spacing: 14)]
+    }
 
     var body: some View {
         let titles = viewModel.visibleTitles
@@ -150,7 +157,7 @@ private struct ShelfContent: View {
     // MARK: - Pieces
 
     private func posterGrid(_ titles: [OwnedTitle]) -> some View {
-        LazyVGrid(columns: columns, spacing: 14) {
+        LazyVGrid(columns: columns, spacing: usesWideLayout ? 22 : 14) {
             ForEach(titles) { title in
                 Button {
                     // Straight to the title's details, zooming in from the poster.
@@ -161,7 +168,9 @@ private struct ShelfContent: View {
                         letter: title.posterLetter,
                         meta: ShelfViewModel.meta(for: title),
                         format: title.format,
-                        isReviewed: title.isReviewed
+                        isWatched: title.isWatched,
+                        poster: .of(title),
+                        titleSize: usesWideLayout ? 24 : 20
                     )
                 }
                 .buttonStyle(.pressableCard)

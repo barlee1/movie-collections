@@ -42,6 +42,7 @@ struct SignInView: View {
                 .padding(.horizontal, Theme.Spacing.page)
                 .padding(.vertical, 16)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .readableWidth()
             }
             .scrollDismissesKeyboard(.interactively)
         }
@@ -58,6 +59,7 @@ struct SignInView: View {
                 .disabled(!viewModel.canContinue)
                 .padding(.horizontal, Theme.Spacing.page)
                 .padding(.vertical, 16)
+                .readableWidth()
             }
         }
         .animation(.snappy, value: viewModel.step)

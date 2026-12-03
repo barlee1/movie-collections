@@ -16,15 +16,18 @@ import Testing
 @MainActor
 struct TonightViewModelTests {
 
-    @Test("By default only titles Ella hasn't reviewed are offered")
-    func defaultsToNotReviewed() async throws {
+    @Test("By default only titles Ella hasn't watched are offered")
+    func defaultsToNotWatched() async throws {
         let tonight = TonightViewModel(appModel: try await TestSupport.makeAppModel())
-        #expect(tonight.matches.count == 28)
-        #expect(tonight.matches.allSatisfy { !$0.isReviewed })
-        #expect(tonight.matchLabel == "28 on your shelf fit")
+        #expect(tonight.seen == .notWatched)
+        #expect(tonight.matches.count == 19)
+        #expect(tonight.matches.allSatisfy { !$0.isWatched })
+        #expect(tonight.matchLabel == "19 on your shelf fit")
 
+        // Rewatch means watched before (at least one logged watch), not reviewed.
         tonight.seen = .rewatch
-        #expect(tonight.matches.count == 2)
+        #expect(tonight.matches.count == 11)
+        #expect(tonight.matches.allSatisfy { $0.isWatched })
         tonight.seen = .anything
         #expect(tonight.matches.count == 30)
     }
@@ -35,7 +38,7 @@ struct TonightViewModelTests {
         let tonight = TonightViewModel(appModel: appModel)
         tonight.ratings = [.g, .pg]
 
-        let expected = appModel.titles.filter { !$0.isReviewed && [.g, .pg].contains($0.filmRating) }
+        let expected = appModel.titles.filter { !$0.isWatched && [.g, .pg].contains($0.filmRating) }
         #expect(tonight.matches.count == expected.count)
         #expect(tonight.matches.allSatisfy { $0.filmRating?.isKidFriendly == true })
         #expect(!tonight.matches.isEmpty)

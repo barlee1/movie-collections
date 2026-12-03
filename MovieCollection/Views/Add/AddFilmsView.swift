@@ -32,18 +32,26 @@ struct AddFilmsView: View {
         Option(title: "Type it in", body: "Add a single film by hand.", systemImage: "pencil", route: .addTitle()),
     ]
 
+    @Environment(\.usesWideLayout) private var usesWideLayout
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 ScreenHeader(title: "Add films", subtitle: "Pick the quickest way to fill your shelf.")
                     .padding(.bottom, 4)
-                ForEach(options) { option in
-                    Button {
-                        router.push(option.route)
-                    } label: {
-                        optionCard(option)
+                // One column on iPhone; a two-by-two grid of ways to add on iPad.
+                LazyVGrid(
+                    columns: Array(repeating: GridItem(.flexible(), spacing: 18), count: usesWideLayout ? 2 : 1),
+                    spacing: usesWideLayout ? 18 : 16
+                ) {
+                    ForEach(options) { option in
+                        Button {
+                            router.push(option.route)
+                        } label: {
+                            optionCard(option)
+                        }
+                        .buttonStyle(.pressableCard)
                     }
-                    .buttonStyle(.pressableCard)
                 }
 
                 // TMDB's required credit, where its movie data is used.
@@ -52,9 +60,10 @@ struct AddFilmsView: View {
                     .foregroundStyle(Theme.Colors.textMuted)
                     .padding(.top, 8)
             }
-            .padding(.horizontal, Theme.Spacing.page)
-            .padding(.top, 12)
+            .padding(.horizontal, usesWideLayout ? 36 : Theme.Spacing.page)
+            .padding(.top, usesWideLayout ? 24 : 12)
             .padding(.bottom, 28)
+            .readableWidth(usesWideLayout ? Theme.Layout.wideWidth : Theme.Layout.readableWidth)
         }
         .themedScreen()
     }
@@ -78,6 +87,8 @@ struct AddFilmsView: View {
                     .multilineTextAlignment(.leading)
             }
         }
+        // Every iPad card is the same height, so the grid reads as one block.
+        .frame(maxWidth: .infinity, minHeight: usesWideLayout ? 150 : nil, maxHeight: .infinity, alignment: .leading)
         .cardStyle(padding: 20, bordered: true)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)

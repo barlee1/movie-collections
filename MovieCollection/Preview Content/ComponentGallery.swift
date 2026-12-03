@@ -26,8 +26,8 @@ private struct ComponentGallery: View {
                 }
 
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible())], spacing: 14) {
-                    ShelfPosterCard(title: "Batman Begins", letter: "B", meta: "2005 · PG-13 · Plex", format: .digital, isReviewed: false)
-                    ShelfPosterCard(title: "The Phantom Menace", letter: "P", meta: "1999 · 2/5", format: .dvd, isReviewed: true)
+                    ShelfPosterCard(title: "Batman Begins", letter: "B", meta: "2005 · PG-13 · Plex", format: .digital, isWatched: false)
+                    ShelfPosterCard(title: "The Phantom Menace", letter: "P", meta: "1999 · 2/5", format: .dvd, isWatched: true)
                 }
 
                 FlowLayout(spacing: 6) {

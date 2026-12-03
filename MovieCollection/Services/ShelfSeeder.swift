@@ -133,3 +133,12 @@ nonisolated enum ShelfSeeder {
         Entry(catalogID: 640, format: .streaming, service: .amazonPrime),  // Catch Me If You Can
     ]
 }
+
+extension Date {
+    /// A midday date in the current calendar, for fixed sample data.
+    /// Midday keeps the day stable across time zones.
+    nonisolated static func calendarDate(_ year: Int, _ month: Int, _ day: Int) -> Date {
+        let components = DateComponents(year: year, month: month, day: day, hour: 12)
+        return Calendar.current.date(from: components) ?? .now
+    }
+}

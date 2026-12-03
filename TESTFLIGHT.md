@@ -8,6 +8,43 @@ Everything in the code is ready. These steps need your Apple account, so they're
 2. **Sign in to Xcode** under Xcode › Settings › Accounts, using the same Apple Account.
 3. **Pick your team.** Select the MovieCollection target, open Signing & Capabilities, and choose your team. Leave "Automatically manage signing" on. The bundle ID stays `brownk1.MovieCollection`.
 
+### Set up Friends (iCloud and Sign in with Apple)
+
+The code and capabilities are in place (`MovieCollection.entitlements` has Sign in with Apple and iCloud with CloudKit, container `iCloud.brownk1.MovieCollection`). After you pick your team:
+
+1. **Check the capabilities.** In Signing & Capabilities you should see **Sign in with Apple** and **iCloud**, with CloudKit checked and `iCloud.brownk1.MovieCollection` ticked. If the container shows in red, press the refresh button under Containers so Xcode creates it.
+2. **Make the records once.** Run the app on a simulator or iPhone that's signed in to iCloud. Open Profile › Friends, sign in with Apple, and pick a handle. Then send a request to a second test account, or invite yourself from another device, and accept it. This creates the record types in CloudKit's Development environment: Account, Handle, and FriendLink in the public database, and Activity in each person's private "Shared" zone.
+3. **Add the indexes** in the [CloudKit Console](https://icloud.developer.apple.com) › your container › Development › Schema › Indexes. The Friends screen can't load friends or the feed until these exist:
+
+   | Record type | Field | Index |
+   | --- | --- | --- |
+   | FriendLink | owner | Queryable |
+   | FriendLink | other | Queryable |
+   | Account, Handle, FriendLink | recordName | Queryable |
+
+   Activity needs no indexes, since it's read zone by zone rather than searched.
+
+4. **Deploy the schema to Production** (Schema › Deploy Schema Changes). **TestFlight and App Store builds use Production**, so Friends won't work for testers until this is done. Do it again whenever the record types change.
+5. **Set the feedback email** (`AppInfo.feedbackEmail`). The **Report** buttons only appear once it's set, and App Review expects a working way to report content.
+6. **Deploy the Sign in with Apple revoke function** (next section) and set `AppInfo.appleRevocationURL`.
+
+### Deploy the Sign in with Apple revoke function
+
+When someone deletes their friends account, Apple asks the app to revoke its Sign in with Apple access. That needs your Sign in with Apple private key, which can't be in the app, so a tiny function does it: `supabase/functions/revoke-apple-signin/index.ts`. It stores nothing; no database is needed.
+
+1. **Make a Sign in with Apple key.** At developer.apple.com › Certificates, Identifiers & Profiles › Keys, add a key, tick **Sign in with Apple**, configure it with the `brownk1.MovieCollection` App ID, and download the `.p8` file (you can only download it once). Note the **Key ID** and your **Team ID** (top right of the page).
+2. **Create a free Supabase project** at supabase.com and install the CLI (`brew install supabase/tap/supabase`). From the repo folder run `supabase login`, then `supabase link --project-ref <your project ref>`.
+3. **Add the secrets** (keep the `.p8` file out of git):
+   ```
+   supabase secrets set APPLE_TEAM_ID=XXXXXXXXXX APPLE_KEY_ID=XXXXXXXXXX APPLE_CLIENT_ID=brownk1.MovieCollection
+   supabase secrets set APPLE_PRIVATE_KEY="$(cat ~/Downloads/AuthKey_XXXXXXXXXX.p8)"
+   ```
+4. **Deploy:** `supabase functions deploy revoke-apple-signin --no-verify-jwt`. The `--no-verify-jwt` is needed because the app has no Supabase login; the one-time Apple code is what authorizes each call.
+5. **Point the app at it:** set `AppInfo.appleRevocationURL` to `https://<project ref>.supabase.co/functions/v1/revoke-apple-signin`.
+6. **Try it:** on a device, delete a test friends account. After you confirm with Apple, Rewind Club should disappear from Settings › your name › Sign in with Apple.
+
+Until the URL is set, deleting still removes everything from iCloud and tells the person how to turn off Sign in with Apple by hand.
+
 ## 2. Add the TMDB key
 
 1. Create a free account at themoviedb.org. Under Settings › API, request an API key; "Developer" use is fine for a beta.
@@ -93,8 +130,9 @@ The simulator can't test everything. On a real iPhone, check:
 - The tab bar hiding while the keyboard is up.
 - Picking a profile photo.
 - TMDB search on cellular data and offline.
+- Friends with two Apple Accounts (two devices, or a device and a simulator): sign in, send a request, accept it, and check each other's feed. Try Block, Remove, an invite link sent by Messages, and Delete friends account.
 
 ## Requirements to know
 
 - The app requires **iOS 27** (the deployment target). Testers on older iOS versions can't install it. Lower `IPHONEOS_DEPLOYMENT_TARGET` if that's a problem; some newer APIs may then need availability checks.
-- iPhone only. It won't appear on iPad, Mac, or Vision Pro.
+- iPhone and iPad. It won't appear on Mac or Vision Pro. App Store Connect will ask for iPad screenshots (13-inch) as well as iPhone ones.

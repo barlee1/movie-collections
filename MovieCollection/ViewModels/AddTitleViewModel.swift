@@ -166,6 +166,7 @@ final class AddTitleViewModel {
             cast: Self.list(castText),
             filmRating: filmRating,
             imdbID: linkedMovie?.imdbID,
+            posterPath: linkedMovie?.posterPath,
             format: format,
             service: service,
             lastWatched: hasWatched ? lastWatched : nil

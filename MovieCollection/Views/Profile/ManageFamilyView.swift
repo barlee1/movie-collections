@@ -93,6 +93,7 @@ struct ManageFamilyView: View {
                     .font(Theme.Fonts.body(13, relativeTo: .footnote))
             }
         }
+        .readableWidth()
         .scrollContentBackground(.hidden)
         .background(Theme.Colors.background.ignoresSafeArea())
         .foregroundStyle(Theme.Colors.text)

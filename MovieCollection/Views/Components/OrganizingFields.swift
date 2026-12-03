@@ -5,7 +5,7 @@
 //  Purpose: Form pieces shared by the add form and the edit sheet: where a
 //  disc is (with who borrowed it, since when, and an optional due-back date
 //  when it's loaned out), and a title's tags.
-//  Used in: AddTitleView, EditTitleSheet, MoveDiscSheet.
+//  Used in: AddTitleView, EditTitleView, MoveDiscSheet.
 //
 
 import SwiftUI
@@ -19,6 +19,9 @@ struct DiscLocationPicker: View {
     @Binding var loanedOn: Date
     /// When it should come back, or nil for no date.
     @Binding var dueBack: Date?
+    /// Puts the cursor in "Who has it?" right away, for the detail screen's Loan out.
+    var focusesBorrower = false
+    @FocusState private var isBorrowerFocused: Bool
 
     /// A new due date starts two weeks out.
     static let defaultLoanDays = 14
@@ -39,33 +42,38 @@ struct DiscLocationPicker: View {
                         .pillField()
                         .textContentType(.name)
                         .accessibilityIdentifier("location.loanedTo")
-                    DatePicker("Since", selection: $loanedOn, in: ...Date.now, displayedComponents: .date)
-                        .font(Theme.Fonts.body(16))
+                        .focused($isBorrowerFocused)
+                        .task { if focusesBorrower, loanedTo.isEmpty { isBorrowerFocused = true } }
+                    DateRow(label: "Since", selection: $loanedOn, latest: .now)
                     Toggle("Due back", isOn: hasDueDate)
                         .font(Theme.Fonts.body(16))
                         .tint(Theme.Colors.action)
                     if let due = dueBack {
-                        DatePicker(
-                            "Due back on",
+                        DateRow(
+                            label: "Due back on",
                             selection: Binding(get: { due }, set: { dueBack = $0 }),
-                            in: Calendar.current.startOfDay(for: .now)...,
-                            displayedComponents: .date
+                            earliest: Calendar.current.startOfDay(for: .now)
                         )
-                        .font(Theme.Fonts.body(16))
-                        Text("You'll get a reminder that morning to ask for it back.")
-                            .font(Theme.Fonts.body(12, relativeTo: .caption))
-                            .foregroundStyle(Theme.Colors.textMuted)
+                        hint("You'll get a reminder that morning to ask for it back.")
                     }
                 }
                 .padding(.top, 4)
                 .transition(.opacity)
             }
-            Text("Add your own places, like \"Living room cabinet\", in Settings › Locations.")
-                .font(Theme.Fonts.body(12, relativeTo: .caption))
-                .foregroundStyle(Theme.Colors.textMuted)
+            // Short enough for one line, so iOS doesn't balance it into a narrow-looking block.
+            hint("Add your own places in Settings › Locations.")
         }
+        // Fill the column, so the hints wrap at its edge rather than at the chips' width.
+        .frame(maxWidth: .infinity, alignment: .leading)
         .animation(.snappy, value: selection?.role)
         .animation(.snappy, value: dueBack == nil)
+    }
+
+    private func hint(_ text: String) -> some View {
+        Text(text)
+            .font(Theme.Fonts.body(12, relativeTo: .caption))
+            .foregroundStyle(Theme.Colors.textMuted)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var hasDueDate: Binding<Bool> {
@@ -97,5 +105,24 @@ struct TagsField: View {
         .sheet(isPresented: $isPicking) {
             TagPickerSheet(selected: tags) { tags = $0 }
         }
+    }
+}
+
+#Preview("Where it is, loaned out") {
+    @Previewable @State var appModel = AppViewModel.preview()
+    @Previewable @State var selection: StorageLocation?
+    @Previewable @State var loanedTo = "Sam"
+    @Previewable @State var loanedOn = Date.now
+    @Previewable @State var dueBack: Date? = Calendar.current.date(byAdding: .day, value: 14, to: .now)
+    ScrollView {
+        DiscLocationPicker(
+            locations: appModel.locations, selection: $selection, loanedTo: $loanedTo, loanedOn: $loanedOn,
+            dueBack: $dueBack)
+            .padding(Theme.Spacing.page)
+    }
+    .themedScreen()
+    .task {
+        await appModel.start()
+        selection = appModel.location(.loanedOut)
     }
 }

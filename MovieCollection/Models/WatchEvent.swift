@@ -6,13 +6,13 @@
 //  A title's watches make up its watch history ("1st watch", "2nd watch").
 //  A watch also records which family members were there.
 //  Used in: OwnedTitle, CollectionStore, the detail screen's watch history.
-//  Part of SchemaV4 (see SchemaVersions.swift); the app uses the WatchEvent typealias.
+//  Part of SchemaV5 (see SchemaVersions.swift); the app uses the WatchEvent typealias.
 //
 
 import Foundation
 import SwiftData
 
-extension SchemaV4 {
+extension SchemaV5 {
     @Model
     final class WatchEvent {
         var date: Date

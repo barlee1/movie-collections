@@ -16,8 +16,13 @@ enum Route: Hashable {
     /// tag and the "Pick another" button. `fromShelf` zooms it in from the
     /// tapped Shelf poster.
     case titleDetail(PersistentIdentifier, fromTonight: Bool = false, fromShelf: Bool = false)
-    /// The user's reviews opened from a detail screen's "See Review", scrolled to that title.
-    case reviews(highlighting: PersistentIdentifier)
+    /// The user's reviews, opened from Profile, or from a detail screen's
+    /// "See Review" scrolled to that title.
+    case reviews(highlighting: PersistentIdentifier? = nil)
+    /// One of the user's lists (by `MovieList.id`).
+    case list(UUID)
+    /// The full-screen Edit form for a title. `startWithReview` turns the review on.
+    case editTitle(PersistentIdentifier, startWithReview: Bool = false)
     /// The "Type it in" form, optionally pre-filled from a catalog movie (by TMDB ID).
     case addTitle(prefillMovieID: Int? = nil)
     /// Read a title off a case with the camera or a photo.
@@ -33,6 +38,8 @@ enum Route: Hashable {
     case manageLocations
     /// Settings › Tags.
     case manageTags
+    /// Settings › Custom fields: things the user tracks across every title.
+    case manageCustomFields
     /// Settings › Family: the people the user watches with.
     case manageFamily
 }
@@ -54,9 +61,11 @@ final class AppRouter {
         paths[selectedTab, default: []].append(route)
     }
 
-    /// Goes back one screen in the current tab.
-    func pop() {
-        _ = paths[selectedTab]?.popLast()
+    /// Goes back one screen in the current tab, or `count` screens.
+    func pop(_ count: Int = 1) {
+        var path = paths[selectedTab, default: []]
+        path.removeLast(min(count, path.count))
+        paths[selectedTab] = path
     }
 
     /// Swaps the top screen for another without adding to the back history.

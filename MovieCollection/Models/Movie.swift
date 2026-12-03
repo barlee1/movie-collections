@@ -27,6 +27,9 @@ nonisolated struct Movie: Identifiable, Hashable, Sendable {
     /// True for TMDB search results, which don't include director, cast,
     /// runtime, or film rating until their details are fetched.
     var isSummary = false
+    /// TMDB's poster path, e.g. "/abc.jpg". Nil for the bundled catalog,
+    /// which is filled in from TMDB once a key is set.
+    var posterPath: String? = nil
 
     var moods: [Mood] { Mood.moods(forGenres: genres) }
     var posterLetter: String { TitleDisplay.posterLetter(for: title) }
