@@ -1,0 +1,35 @@
+{
+  "configurations" : [
+    {
+      "id" : "6F1C2B8E-4D7A-4E1B-9C3F-2A5D8E7B1C40",
+      "name" : "Default",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "targetForVariableExpansion" : {
+      "containerPath" : "container:MovieCollection.xcodeproj",
+      "identifier" : "E65BF93830656BC70054AAF0",
+      "name" : "MovieCollection"
+    }
+  },
+  "testTargets" : [
+    {
+      "target" : {
+        "containerPath" : "container:MovieCollection.xcodeproj",
+        "identifier" : "E68FA8753075986F00E16121",
+        "name" : "MovieCollectionTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:MovieCollection.xcodeproj",
+        "identifier" : "E68FA8803075987300E16121",
+        "name" : "MovieCollectionUITests"
+      }
+    }
+  ],
+  "version" : 1
+}

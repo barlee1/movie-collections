@@ -40,3 +40,21 @@ extension AppViewModel {
         return appModel
     }
 }
+
+extension SocialViewModel {
+    /// Friends backed by sample data in memory, never iCloud.
+    /// - Parameter signedIn: True starts with a friends account (@ella) and
+    ///   sample friends and requests. Call `await load()` to fetch them.
+    static func preview(signedIn: Bool = false) -> SocialViewModel {
+        let defaults = UserDefaults(suiteName: "MovieCollectionPreviewSocial-\(UUID().uuidString)") ?? .standard
+        let service = InMemorySocialService()
+        if signedIn {
+            defaults.set("preview", forKey: appleUserKey)
+            Task {
+                try? await service.createAccount(
+                    SocialAccount(id: "Account_me", handle: "ella", displayName: "Ella Lauren", isPublic: false, sharing: .all))
+            }
+        }
+        return SocialViewModel(service: service, settings: defaults, checksAppleCredential: false)
+    }
+}

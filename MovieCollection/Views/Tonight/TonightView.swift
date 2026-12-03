@@ -3,10 +3,12 @@
 //  MovieCollection
 //
 //  Purpose: The Tonight tab: narrow the shelf by who's watching, mood, genre,
-//  runtime, format, seen or reviewed state, and film rating, then pick one at random.
+//  runtime, format, watched state, and film rating, then pick one at random.
+//  On iPad the filters sit beside a results panel showing every match.
 //  Used in: RootTabView (Tonight tab).
 //
 
+import SwiftData
 import SwiftUI
 
 struct TonightView: View {
@@ -15,11 +17,55 @@ struct TonightView: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     private var isLandscape: Bool { verticalSizeClass == .compact }
+    /// Regular width (iPad, wide windows) has room to wrap every chip row,
+    /// so none of them scroll sideways and get cut off at the column edge.
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.usesWideLayout) private var usesWideLayout
 
     var body: some View {
-        @Bindable var viewModel = viewModel
+        if usesWideLayout {
+            wideLayout
+        } else {
+            ScrollView {
+                filters
+                    .padding(.horizontal, Theme.Spacing.page)
+                    .padding(.top, 12)
+                    .padding(.bottom, 24)
+                    .readableWidth()
+            }
+            .themedScreen()
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                pickBar
+            }
+        }
+    }
 
-        ScrollView {
+    // MARK: - iPad
+
+    /// Filters on the left, and on the right a panel with the pick button
+    /// and every matching title, which updates as filters change.
+    private var wideLayout: some View {
+        HStack(alignment: .top, spacing: 36) {
+            ScrollView {
+                filters
+                    .padding(.top, 24)
+                    .padding(.bottom, 32)
+            }
+            .scrollIndicators(.hidden)
+            TonightResultsPanel()
+                // About 40% of the space, up to 420 pt, so the filters keep room in portrait.
+                .containerRelativeFrame(.horizontal) { width, _ in min(420, width * 0.4) }
+                .padding(.vertical, 24)
+        }
+        .padding(.horizontal, 36)
+        .frame(maxWidth: Theme.Layout.wideWidth)
+        .frame(maxWidth: .infinity)
+        .themedScreen()
+    }
+
+    // MARK: - Filters
+
+    private var filters: some View {
             VStack(alignment: .leading, spacing: 24) {
                 ScreenHeader(title: "Tonight", subtitle: "Narrow your shelf down to what fits the mood.")
 
@@ -51,6 +97,16 @@ struct TonightView: View {
                     ForEach(viewModel.genreOptions, id: \.self) { genre in
                         ChipButton(label: genre, isOn: viewModel.genres.contains(genre)) {
                             viewModel.genres.toggle(genre)
+                        }
+                    }
+                }
+
+                if !viewModel.listOptions.isEmpty {
+                    group("On a list", scrolls: true) {
+                        ForEach(viewModel.listOptions) { list in
+                            ChipButton(label: list.displayName, isOn: viewModel.listIDs.contains(list.id)) {
+                                viewModel.listIDs.toggle(list.id)
+                            }
                         }
                     }
                 }
@@ -114,14 +170,6 @@ struct TonightView: View {
                     }
                 }
             }
-            .padding(.horizontal, Theme.Spacing.page)
-            .padding(.top, 12)
-            .padding(.bottom, 24)
-        }
-        .themedScreen()
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            pickBar
-        }
     }
 
     // MARK: - Pieces
@@ -166,12 +214,13 @@ struct TonightView: View {
         }
     }
 
-    /// A labeled row of chips. Mood and Genre scroll sideways; the rest wrap.
+    /// A labeled row of chips. Mood and Genre scroll sideways on iPhone; the rest
+    /// (and everything on iPad) wrap.
     @ViewBuilder
     private func group<Chips: View>(_ title: String, scrolls: Bool = false, @ViewBuilder chips: () -> Chips) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionLabel(text: title)
-            if scrolls {
+            if scrolls, horizontalSizeClass != .regular {
                 // In portrait the row runs to the screen edges, like the design. In
                 // landscape it stays inside the page so it clears the rounded corners.
                 let edgeBleed = isLandscape ? 0 : Theme.Spacing.page
@@ -211,6 +260,9 @@ struct TonightView: View {
                 .animation(.snappy, value: viewModel.matches.count)
                 .fixedSize()
         }
+        // Centered and capped on wide screens, so the button isn't a full iPad wide.
+        .frame(maxWidth: Theme.Layout.barWidth)
+        .frame(maxWidth: .infinity)
         .padding(.horizontal, Theme.Spacing.page)
         .padding(.top, isLandscape ? 8 : 14)
         .padding(.bottom, isLandscape ? 8 : 16)
@@ -230,4 +282,68 @@ struct TonightView: View {
     .environment(TonightViewModel(appModel: appModel))
     .environment(AppRouter())
     .task { await appModel.start() }
+}
+
+/// The iPad results panel: the match count, "Pick one for me", and every
+/// matching title as a poster you can open.
+private struct TonightResultsPanel: View {
+    @Environment(TonightViewModel.self) private var viewModel
+    @Environment(AppRouter.self) private var router
+
+    private let columns = [GridItem(.adaptive(minimum: 130), spacing: 14)]
+
+    var body: some View {
+        let matches = viewModel.matches.sorted {
+            TitleDisplay.sortKey(for: $0.title).localizedStandardCompare(TitleDisplay.sortKey(for: $1.title)) == .orderedAscending
+        }
+        VStack(alignment: .leading, spacing: 16) {
+            Text(viewModel.matchLabel)
+                .font(Theme.Fonts.heading(24, relativeTo: .title2))
+                .contentTransition(.numericText())
+                .animation(.snappy, value: matches.count)
+                .accessibilityAddTraits(.isHeader)
+
+            Button("Pick one for me") {
+                if let id = viewModel.pick() {
+                    router.push(.titleDetail(id, fromTonight: true))
+                }
+            }
+            .buttonStyle(.pill(.primary, typeface: .body, fontSize: 17, height: 54))
+            .disabled(matches.isEmpty)
+
+            if matches.isEmpty {
+                Text("Try turning off a filter or two.")
+                    .font(Theme.Fonts.body(15))
+                    .foregroundStyle(Theme.Colors.textMuted)
+                Spacer(minLength: 0)
+            } else {
+                ScrollView {
+                    LazyVGrid(columns: columns, spacing: 14) {
+                        ForEach(matches) { title in
+                            Button {
+                                router.push(.titleDetail(title.persistentModelID))
+                            } label: {
+                                ShelfPosterCard(
+                                    title: title.title,
+                                    letter: title.posterLetter,
+                                    meta: ShelfViewModel.meta(for: title),
+                                    format: title.format,
+                                    isWatched: title.isWatched,
+                                    poster: .of(title),
+                                    titleSize: 17
+                                )
+                            }
+                            .buttonStyle(.pressableCard)
+                        }
+                    }
+                    .padding(.bottom, 8)
+                }
+                .scrollIndicators(.hidden)
+            }
+        }
+        .padding(20)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(Theme.Colors.surface, in: .rect(cornerRadius: Theme.Radius.lg))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.lg).strokeBorder(Theme.Colors.divider))
+    }
 }

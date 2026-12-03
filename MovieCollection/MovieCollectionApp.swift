@@ -12,6 +12,7 @@ import SwiftUI
 struct MovieCollectionApp: App {
     private let container: ModelContainer
     @State private var appModel: AppViewModel
+    @State private var social: SocialViewModel
 
     init() {
         let arguments = ProcessInfo.processInfo.arguments
@@ -48,13 +49,25 @@ struct MovieCollectionApp: App {
             appModel.loadsSampleShelfOnStart = true
         }
         _appModel = State(initialValue: appModel)
+        // UI tests use in-memory friends, so they never touch iCloud.
+        _social = State(
+            initialValue: isUITesting
+                ? SocialViewModel(service: InMemorySocialService(), settings: settings, checksAppleCredential: false)
+                : SocialViewModel(
+                    service: CloudKitSocialService(),
+                    settings: settings,
+                    appleRevoker: AppInfo.appleRevocationURL.map(AppleSignInRevoker.init(endpoint:))
+                )
+        )
     }
 
     var body: some Scene {
         WindowGroup {
             ContentView()
                 .environment(appModel)
+                .environment(social)
                 .task { await appModel.start() }
+                .task { await social.start() }
         }
         .modelContainer(container)
     }

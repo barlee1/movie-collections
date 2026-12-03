@@ -139,6 +139,7 @@ nonisolated struct TMDBClient: RemoteMovieCatalog {
             let overview: String?
             let releaseDate: String?
             let genreIds: [Int]?
+            let posterPath: String?
         }
         let results: [Result]
     }
@@ -168,6 +169,7 @@ nonisolated struct TMDBClient: RemoteMovieCatalog {
         let genres: [Genre]?
         let credits: Credits?
         let releaseDates: ReleaseDates?
+        let posterPath: String?
     }
 
     private struct ProvidersResponse: Decodable {
@@ -206,7 +208,8 @@ nonisolated struct TMDBClient: RemoteMovieCatalog {
                 director: "",
                 cast: [],
                 filmRating: nil,
-                isSummary: true
+                isSummary: true,
+                posterPath: result.posterPath
             )
         }
     }
@@ -229,7 +232,8 @@ nonisolated struct TMDBClient: RemoteMovieCatalog {
             runtime: details.runtime.flatMap { $0 > 0 ? $0 : nil },
             director: directors.joined(separator: ", "),
             cast: Array(cast),
-            filmRating: usCertification(details.releaseDates)
+            filmRating: usCertification(details.releaseDates),
+            posterPath: details.posterPath
         )
     }
 

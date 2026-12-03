@@ -36,7 +36,7 @@ final class TonightViewModel {
 
     /// The "Seen it?" choices. Rewatch means watched at least once (any logged watch).
     enum SeenOption: String, CaseIterable, Identifiable {
-        case notReviewed = "Not reviewed yet"
+        case notWatched = "Not watched yet"
         case anything = "Anything"
         case rewatch = "Rewatch"
 
@@ -92,12 +92,14 @@ final class TonightViewModel {
     var runtime: RuntimeLimit = .any
     /// nil means any format.
     var format: MediaFormat?
-    var seen: SeenOption = .notReviewed {
+    var seen: SeenOption = .notWatched {
         didSet { resolveConflict(changed: .seen) }
     }
     var ratings: Set<FilmRating> = []
     /// Something tagged with any of these, e.g. "Date night" (by `Tag.id`).
     var tagIDs: Set<UUID> = []
+    /// Only titles on any of these lists, e.g. "Want to watch" (by `MovieList.id`).
+    var listIDs: Set<UUID> = []
     var yourRating: StarFilter = .any {
         didSet { resolveConflict(changed: .yourRating) }
     }
@@ -117,6 +119,11 @@ final class TonightViewModel {
     var genreOptions: [String] {
         let counts = appModel.titles.flatMap(\.genres).reduce(into: [String: Int]()) { $0[$1, default: 0] += 1 }
         return counts.keys.sorted { (counts[$0] ?? 0, $1) > (counts[$1] ?? 0, $0) }
+    }
+
+    /// Lists with at least one shelf title on them.
+    var listOptions: [MovieList] {
+        appModel.lists.filter { list in list.entries.contains { $0.ownedTitle != nil } }
     }
 
     /// Tags used on at least one title.
@@ -197,7 +204,7 @@ final class TonightViewModel {
         if let max = runtime.maxMinutes, let minutes = title.runtime, minutes > max { return false }
         if let format, title.format != format { return false }
         switch seen {
-        case .notReviewed: if title.isReviewed { return false }
+        case .notWatched: if title.isWatched { return false }
         case .rewatch: if !title.isWatched { return false }
         case .anything: break
         }
@@ -205,6 +212,9 @@ final class TonightViewModel {
             guard let rating = title.filmRating, ratings.contains(rating) else { return false }
         }
         if !tagIDs.isEmpty, !title.tags.contains(where: { tagIDs.contains($0.id) }) { return false }
+        if !listIDs.isEmpty, !title.listEntries.contains(where: { $0.list.map { listIDs.contains($0.id) } ?? false }) {
+            return false
+        }
         switch yourRating {
         case .any: break
         case .notRated: if title.isReviewed { return false }
@@ -218,19 +228,19 @@ final class TonightViewModel {
 
     private enum ChangedFilter { case seen, yourRating }
 
-    /// A star level needs a review, so it can't go with "Not reviewed yet"; a
-    /// choice that contradicts the other moves it to one that fits. Rewatch
-    /// (watched before) works with any rating, including "Not rated".
+    /// A star level means you've seen it, so it can't go with "Not watched
+    /// yet"; a choice that contradicts the other moves it to one that fits.
+    /// Rewatch (watched before) works with any rating, including "Not rated".
     private func resolveConflict(changed: ChangedFilter) {
         adjustmentNote = nil
-        guard seen == .notReviewed, yourRating.minimum != nil else { return }
+        guard seen == .notWatched, yourRating.minimum != nil else { return }
         switch changed {
         case .yourRating:
             seen = .anything
-            adjustmentNote = "Showing reviewed titles too, since star ratings come from your reviews."
+            adjustmentNote = "Showing watched titles too, since you rate what you've seen."
         case .seen:
             yourRating = .any
-            adjustmentNote = "Your rating changed to Any, since unreviewed titles have no stars yet."
+            adjustmentNote = "Your rating changed to Any, since titles you haven't watched have no stars yet."
         }
     }
 

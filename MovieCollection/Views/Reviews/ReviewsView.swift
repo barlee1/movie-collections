@@ -5,7 +5,7 @@
 //  Purpose: The user's reviews, newest first. As a tab it has no back button;
 //  pushed from a detail screen's "See Review" it adds one and scrolls to
 //  that title's review.
-//  Used in: RootTabView (Reviews tab and Route.reviews).
+//  Used in: RootTabView (Route.reviews), opened from Profile and the detail screen.
 //
 
 import SwiftData
@@ -17,6 +17,15 @@ struct ReviewsView: View {
 
     /// Set when pushed from a detail screen: shows a back button and scrolls here.
     var highlightedTitleID: PersistentIdentifier? = nil
+    /// True when opened from another screen (Profile or a detail screen), so it has a back button.
+    var isPushed = false
+
+    @Environment(\.usesWideLayout) private var usesWideLayout
+
+    /// One column on iPhone; two side by side on iPad.
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 20, alignment: .top), count: usesWideLayout ? 2 : 1)
+    }
 
     var body: some View {
         let titles = appModel.reviewedTitles
@@ -24,11 +33,11 @@ struct ReviewsView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    if highlightedTitleID != nil {
+                    if isPushed {
                         BackButton()
                     }
                     ScreenHeader(title: "Your Reviews", titleSize: 34)
-                        .padding(.top, highlightedTitleID == nil ? 8 : 0)
+                        .padding(.top, isPushed ? 0 : 8)
 
                     if titles.isEmpty {
                         Text("No reviews yet. Open a title and tap Edit to write one.")
@@ -36,18 +45,21 @@ struct ReviewsView: View {
                             .foregroundStyle(Theme.Colors.textMuted)
                     }
 
-                    ForEach(titles) { title in
-                        if let review = title.review {
-                            ReviewCard(title: title, review: review) {
-                                router.push(.titleDetail(title.persistentModelID))
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
+                        ForEach(titles) { title in
+                            if let review = title.review {
+                                ReviewCard(title: title, review: review) {
+                                    router.push(.titleDetail(title.persistentModelID))
+                                }
+                                .id(title.persistentModelID)
                             }
-                            .id(title.persistentModelID)
                         }
                     }
                 }
-                .padding(.horizontal, Theme.Spacing.page)
+                .padding(.horizontal, usesWideLayout ? 36 : Theme.Spacing.page)
                 .padding(.top, 16)
                 .padding(.bottom, 32)
+                .readableWidth(usesWideLayout ? Theme.Layout.wideWidth : Theme.Layout.readableWidth)
             }
             .onAppear {
                 if let highlightedTitleID {
@@ -69,7 +81,7 @@ private struct ReviewCard: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 12) {
                 Button(action: openTitle) {
-                    PosterArt(title: title.title, letter: title.posterLetter)
+                    PosterArt(title: title.title, letter: title.posterLetter, source: .of(title))
                         .frame(width: 40, height: 56)
                         .clipShape(.rect(cornerRadius: Theme.Radius.sm))
                 }

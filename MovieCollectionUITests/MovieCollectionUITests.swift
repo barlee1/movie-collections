@@ -37,7 +37,7 @@ final class MovieCollectionUITests: XCTestCase {
 
         // A first launch opens to an empty shelf: no sample data, no sign-in.
         XCTAssertTrue(app.staticTexts["Your shelf is empty"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["0 titles · 0 not reviewed yet"].exists)
+        XCTAssertTrue(app.staticTexts["0 titles · 0 not watched yet"].exists)
 
         // Add their own movie as a guest.
         app.buttons["Add your first movie"].tap()
@@ -71,7 +71,7 @@ final class MovieCollectionUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Sam Rivera"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.staticTexts["Hulu"].exists)
         app.buttons["Shelf"].tap()
-        XCTAssertTrue(app.staticTexts["1 title · 1 not reviewed yet"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["1 title · 1 not watched yet"].waitForExistence(timeout: 3))
     }
 
     // MARK: - Tabs
@@ -82,7 +82,7 @@ final class MovieCollectionUITests: XCTestCase {
         let screens = [
             ("Tonight", "Tonight"),
             ("Add", "Add films"),
-            ("Reviews", "Your Reviews"),
+            ("Lists", "Your lists"),
             ("Profile", "Ella Lauren"),
             ("Shelf", "Your shelf"),
         ]
@@ -90,10 +90,10 @@ final class MovieCollectionUITests: XCTestCase {
             app.buttons[tab].tap()
             XCTAssertTrue(app.staticTexts[heading].waitForExistence(timeout: 3), "\(tab) should show \(heading)")
         }
-        XCTAssertTrue(app.staticTexts["30 titles · 28 not reviewed yet"].exists)
+        XCTAssertTrue(app.staticTexts["30 titles · 19 not watched yet"].exists)
     }
 
-    // MARK: - Add, review, and see it on Reviews
+    // MARK: - Add, review, and see it in Profile › Your reviews
 
     @MainActor
     func testAddMovieReviewItAndSeeItOnReviews() throws {
@@ -128,6 +128,9 @@ final class MovieCollectionUITests: XCTestCase {
         watched.tap()
         XCTAssertEqual(watched.value as? String, "1")
 
+        // The new watch history row pushes Reviewed down; scroll it clear of the tab bar too.
+        app.scrollViews.firstMatch.swipeUp()
+
         // Check off Reviewed, then rate it 4.5 stars inline.
         app.switches["Reviewed"].tap()
         let rating = app.descendants(matching: .any)["detail.rating"]
@@ -149,16 +152,72 @@ final class MovieCollectionUITests: XCTestCase {
         // The note now shows on the detail screen.
         XCTAssertTrue(app.buttons["Edit note"].waitForExistence(timeout: 3))
 
-        // It shows on the Reviews tab, and the shelf count updated.
-        app.buttons["Reviews"].tap()
+        // It shows in Profile › Your reviews, and the shelf count updated.
+        app.buttons["Profile"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Your reviews'")).firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Shrek"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.staticTexts["Better out than in."].exists)
 
         app.buttons["Shelf"].tap()
-        XCTAssertTrue(app.staticTexts["31 titles · 28 not reviewed yet"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["31 titles · 19 not watched yet"].waitForExistence(timeout: 3))
     }
 
     // MARK: - Add tab features
+
+    @MainActor
+    func testTappingAPosterOpensItsDetails() throws {
+        let app = launchApp()
+        let poster = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Apollo 13'")).firstMatch
+        XCTAssertTrue(poster.waitForExistence(timeout: 5))
+        poster.tap()
+        XCTAssertTrue(app.staticTexts["Title: Apollo 13"].waitForExistence(timeout: 3))
+        // Genres and runtime moved here from the old card back.
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '2h 20m'")).firstMatch.exists)
+    }
+
+    @MainActor
+    func testLoanOutAndMarkReturned() throws {
+        let app = launchApp()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Apollo 13'")).firstMatch.tap()
+
+        app.buttons["Loan out"].tap()
+        XCTAssertTrue(app.navigationBars["Loan out"].waitForExistence(timeout: 3))
+        let borrower = app.textFields["location.loanedTo"]
+        XCTAssertTrue(borrower.waitForExistence(timeout: 3))
+        borrower.typeText("Sam")
+        app.buttons["Save"].tap()
+
+        XCTAssertTrue(app.buttons["Mark returned"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Sam'")).firstMatch.exists)
+        app.buttons["Mark returned"].tap()
+        XCTAssertTrue(app.buttons["Loan out"].waitForExistence(timeout: 3))
+    }
+
+    @MainActor
+    func testEditOpensFullScreenForm() throws {
+        let app = launchApp()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Apollo 13'")).firstMatch.tap()
+        app.buttons["Edit"].tap()
+        XCTAssertTrue(app.navigationBars["Edit"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Remove from shelf"].exists || app.collectionViews.firstMatch.exists)
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(app.staticTexts["Title: Apollo 13"].waitForExistence(timeout: 3))
+    }
+
+    @MainActor
+    func testAddToListAndSeeItOnLists() throws {
+        let app = launchApp()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Apollo 13'")).firstMatch.tap()
+        app.buttons["Add to list"].tap()
+        app.buttons["🍿 Want to watch"].tap()
+
+        app.buttons["Lists"].tap()
+        let wantToWatch = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Want to watch'")).firstMatch
+        XCTAssertTrue(wantToWatch.waitForExistence(timeout: 3))
+        XCTAssertTrue(wantToWatch.label.contains("1 movies"))
+        wantToWatch.tap()
+        XCTAssertTrue(app.staticTexts["Apollo 13 (1995)"].waitForExistence(timeout: 3))
+    }
 
     @MainActor
     func testImportSampleSpreadsheet() throws {
@@ -173,7 +232,8 @@ final class MovieCollectionUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Added 7 titles"].waitForExistence(timeout: 3))
 
         app.buttons["See your shelf"].tap()
-        XCTAssertTrue(app.staticTexts["37 titles · 35 not reviewed yet"].waitForExistence(timeout: 3))
+        // 4 of the 7 have a watched date (Shrek, Spirited Away, Coco, Corner Gas).
+        XCTAssertTrue(app.staticTexts["37 titles · 22 not watched yet"].waitForExistence(timeout: 3))
     }
 
     @MainActor

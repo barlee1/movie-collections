@@ -226,6 +226,14 @@ final class TitleDetailViewModel {
 
     var isPickingTags = false
     var isMovingDisc = false
+    /// The Move sheet opened from Loan out, starting on Loaned out.
+    private(set) var moveStartsLoanedOut = false
+
+    /// Opens the Move sheet; `loaning` starts it on Loaned out.
+    func startMoving(loaning: Bool = false) {
+        moveStartsLoanedOut = loaning
+        isMovingDisc = true
+    }
 
     func setTags(_ tags: [Tag]) {
         guard let title else { return }

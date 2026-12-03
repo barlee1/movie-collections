@@ -99,6 +99,8 @@ struct ModelTests {
 
     @Test("Friend initials")
     func initials() {
-        #expect(FriendReview.samples.map(\.initials) == ["TJ", "RN", "GB"])
+        let names = ["Tara Jones", "Riley", ""]
+        let accounts = names.map { SocialAccount(id: $0, handle: "h", displayName: $0, isPublic: false, sharing: .all) }
+        #expect(accounts.map(\.initials) == ["TJ", "R", "?"])
     }
 }

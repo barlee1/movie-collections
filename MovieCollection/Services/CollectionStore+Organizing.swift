@@ -251,9 +251,12 @@ extension CollectionStore {
 
     // MARK: - Deleting everything
 
-    /// Removes every title, tag, family member, and custom location. Shelf and Loaned out stay.
+    /// Removes every title, list, custom field, tag, family member, and custom
+    /// location. Shelf and Loaned out stay; the starter lists are made again at launch.
     func deleteAllData() throws {
         for title in try allTitles() { context.delete(title) }
+        for list in try allLists() { context.delete(list) }
+        for field in try allCustomFields() { context.delete(field) }
         for member in try allFamilyMembers() { context.delete(member) }
         for tag in try allTags() { context.delete(tag) }
         for location in try allLocations() where !location.isBuiltIn { context.delete(location) }

@@ -86,6 +86,9 @@ nonisolated struct ImportedTitle: Identifiable, Hashable, Sendable {
     var catalogMatch: Movie?
     /// Already on the user's shelf, so it's unchecked by default.
     var isAlreadyOnShelf: Bool
+    /// Cells from columns the importer doesn't know, by header (e.g. "Region": "A").
+    /// Ones that match a custom field's name fill in that field.
+    var otherCells: [String: String] = [:]
 }
 
 nonisolated enum SpreadsheetImporter {
@@ -101,6 +104,16 @@ nonisolated enum SpreadsheetImporter {
         ("Type", "Movie or TV Show"),
         ("Where", "For discs, e.g. Shelf"),
         ("Tags", "Separated by commas"),
+        ("Your custom fields", "A column named like the field"),
+    ]
+
+    /// Every header name the importer reads itself, plus columns the exporter
+    /// writes that aren't imported. Anything else may be a custom field.
+    static let knownHeaders: Set<String> = [
+        "title", "name", "movie", "film", "year", "release year", "service", "platform", "type", "kind",
+        "format", "media", "copy", "rating", "film rating", "mpaa", "certificate", "watched", "last watched",
+        "date watched", "watched date", "where", "stored", "storage", "shelf location", "place", "tags", "tag",
+        "labels", "times watched", "my rating", "review", "director", "cast", "genres",
     ]
 
     struct Result: Sendable {
@@ -142,7 +155,8 @@ nonisolated enum SpreadsheetImporter {
                 tagNames: (ImportParsing.value(record, ["tags", "tag", "labels"]) ?? "")
                     .split(separator: ",").map { String($0).cleanedTagName }.filter { !$0.isEmpty },
                 catalogMatch: match,
-                    isAlreadyOnShelf: shelf.contains { TitleMatcher.isSameTitle($0.title, year: $0.year, as: title, year: year) }
+                    isAlreadyOnShelf: shelf.contains { TitleMatcher.isSameTitle($0.title, year: $0.year, as: title, year: year) },
+                    otherCells: record.filter { !knownHeaders.contains($0.key.trimmed.lowercased()) && !$0.value.trimmed.isEmpty }
                 ))
         }
         return Result(titles: titles, skippedRows: skipped)

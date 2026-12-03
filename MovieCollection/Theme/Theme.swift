@@ -187,6 +187,17 @@ enum Theme {
         static let page: CGFloat = 20
     }
 
+    /// Widths that keep screens readable on iPad and other wide windows.
+    enum Layout {
+        /// The widest a column of text, forms, and settings gets. Roomy
+        /// enough for the larger text the iPad layout uses.
+        static let readableWidth: CGFloat = 860
+        /// The widest two-column screens get (detail, Tonight, Settings, Reviews).
+        static let wideWidth: CGFloat = 1240
+        /// The widest the tab bar's buttons and Tonight's pick bar spread.
+        static let barWidth: CGFloat = 640
+    }
+
     // MARK: - Corner radii
 
     enum Radius {

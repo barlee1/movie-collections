@@ -43,6 +43,7 @@ struct LetterboxdImportView: View {
             .padding(.horizontal, Theme.Spacing.page)
             .padding(.top, 16)
             .padding(.bottom, 24)
+            .readableWidth()
         }
         .themedScreen()
         .safeAreaInset(edge: .bottom, spacing: 0) {

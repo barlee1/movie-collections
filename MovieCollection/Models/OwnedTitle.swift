@@ -7,13 +7,13 @@
 //  and hand-entered titles work the same way as catalog ones. Holds the
 //  title's watch history, where a disc physically is, and its tags.
 //  Used in: CollectionStore, shelf, detail, edit sheet, Tonight, profile.
-//  Part of SchemaV4 (see SchemaVersions.swift); the app uses the OwnedTitle typealias.
+//  Part of SchemaV5 (see SchemaVersions.swift); the app uses the OwnedTitle typealias.
 //
 
 import Foundation
 import SwiftData
 
-extension SchemaV4 {
+extension SchemaV5 {
     @Model
     final class OwnedTitle {
         /// The catalog Movie this came from, or nil if entered by hand.
@@ -67,6 +67,20 @@ extension SchemaV4 {
         @Relationship(deleteRule: .cascade, inverse: \FamilyRating.ownedTitle)
         var familyRatings: [FamilyRating] = []
 
+        /// TMDB's poster path, e.g. "/qJ2tW6WMUDux911r6m7haRef0WH.jpg". Empty
+        /// once TMDB was asked and has no poster, so it isn't asked again.
+        var posterPath: String?
+        /// The user's own poster (a shrunk JPEG). Always shown instead of TMDB's.
+        @Attribute(.externalStorage) var customPoster: Data?
+
+        /// Lists this title is on. Deleting the title keeps the entries as plain movies.
+        @Relationship(deleteRule: .nullify, inverse: \ListEntry.ownedTitle)
+        var listEntries: [ListEntry] = []
+
+        /// Values for the user's custom fields. Deleting the title deletes these.
+        @Relationship(deleteRule: .cascade, inverse: \CustomFieldValue.ownedTitle)
+        var customValues: [CustomFieldValue] = []
+
         init(
             catalogID: Int? = nil,
             title: String,
@@ -79,6 +93,7 @@ extension SchemaV4 {
             cast: [String] = [],
             filmRating: FilmRating? = nil,
             imdbID: String? = nil,
+            posterPath: String? = nil,
             format: MediaFormat,
             service: StreamingService? = nil,
             lastWatched: Date? = nil,
@@ -95,6 +110,7 @@ extension SchemaV4 {
             self.cast = cast
             self.filmRating = filmRating
             self.imdbID = imdbID
+            self.posterPath = posterPath
             self.format = format
             // DVDs never have a service, whatever was passed in.
             self.service = format.needsService ? service : nil
@@ -123,6 +139,7 @@ extension SchemaV4 {
                 cast: movie.cast,
                 filmRating: movie.filmRating,
                 imdbID: movie.imdbID,
+                posterPath: movie.posterPath,
                 format: format,
                 service: service,
                 lastWatched: lastWatched,

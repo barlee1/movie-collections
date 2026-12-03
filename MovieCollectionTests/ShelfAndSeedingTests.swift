@@ -97,25 +97,44 @@ struct AppViewModelTests {
 @MainActor
 struct ShelfViewModelTests {
 
-    @Test("The reviewed chips split the shelf")
+    @Test("The watched scopes split the shelf by logged watches, not reviews")
     func seenFilter() async throws {
         let shelf = ShelfViewModel(appModel: try await TestSupport.makeAppModel())
         #expect(shelf.visibleTitles.count == 30)
-        shelf.seen = .reviewed
-        #expect(shelf.visibleTitles.count == 2)
-        shelf.seen = .notReviewed
-        #expect(shelf.visibleTitles.count == 28)
-        #expect(shelf.subtitle == "30 titles · 28 not reviewed yet")
+        shelf.seen = .watched
+        #expect(shelf.visibleTitles.count == 11)
+        #expect(shelf.visibleTitles.allSatisfy { $0.isWatched })
+        shelf.seen = .notWatched
+        #expect(shelf.visibleTitles.count == 19)
+        #expect(shelf.subtitle == "30 titles · 19 not watched yet")
     }
 
-    @Test("Each search filter narrows the results")
+    @Test("Search text, tokens, and each filter narrow the results")
     func searchFilters() async throws {
         let appModel = try await TestSupport.makeAppModel()
         let shelf = ShelfViewModel(appModel: appModel)
 
-        shelf.filters.query = "harry"
+        shelf.query = "harry"
         #expect(shelf.visibleTitles.count == 2)
-        shelf.clearFilters()
+        shelf.showEverything()
+
+        // One box searches cast and directors too.
+        shelf.query = "hanks"
+        #expect(Set(shelf.visibleTitles.map(\.title)).isSuperset(of: ["Apollo 13", "Forrest Gump", "Catch Me If You Can"]))
+        shelf.showEverything()
+
+        // A token matches the exact name, unlike free text ("Byron Howard" isn't "Ron Howard").
+        shelf.query = "Ron Howard"
+        #expect(shelf.suggestions.contains(ShelfSearchToken(kind: .director, value: "Ron Howard")))
+        shelf.query = ""
+        shelf.tokens = [ShelfSearchToken(kind: .director, value: "Ron Howard")]
+        #expect(shelf.visibleTitles.map(\.title) == ["Apollo 13"])
+        shelf.showEverything()
+
+        shelf.tokens = [ShelfSearchToken(kind: .year, value: "1994")]
+        #expect(!shelf.visibleTitles.isEmpty)
+        #expect(shelf.visibleTitles.allSatisfy { $0.year == 1994 })
+        shelf.showEverything()
 
         shelf.filters.formats = [.dvd]
         #expect(shelf.visibleTitles.allSatisfy { $0.format == .dvd })
@@ -129,39 +148,26 @@ struct ShelfViewModelTests {
 
         shelf.filters.ratings = [.r]
         #expect(Set(shelf.visibleTitles.map(\.title)) == ["The Shawshank Redemption", "The Matrix", "The Grand Budapest Hotel"])
-        shelf.clearFilters()
-
-        shelf.filters.actor = "hanks"
-        #expect(Set(shelf.visibleTitles.map(\.title)).isSuperset(of: ["Apollo 13", "Forrest Gump", "Catch Me If You Can"]))
-        shelf.clearFilters()
-
-        // Text filters match anywhere in the name, like the design, so this also
-        // finds Zootopia (directed by "Byron Howard").
-        shelf.filters.director = "Ron Howard"
-        #expect(Set(shelf.visibleTitles.map(\.title)) == ["Apollo 13", "Zootopia"])
-        #expect(shelf.visibleTitles.allSatisfy { $0.director.localizedStandardContains("ron howard") })
-        shelf.clearFilters()
-
-        shelf.filters.year = "199"
-        #expect(shelf.visibleTitles.allSatisfy { ($0.year ?? 0) >= 1990 && ($0.year ?? 0) < 2000 })
-        #expect(!shelf.visibleTitles.isEmpty)
     }
 
-    @Test("Filter count and clearing, which keeps the reviewed chip")
+    @Test("Filter count and clearing, which keeps the search and scope")
     func filterCount() async throws {
         let shelf = ShelfViewModel(appModel: try await TestSupport.makeAppModel())
-        shelf.seen = .reviewed
-        shelf.filters.query = "lake"
+        shelf.seen = .watched
+        shelf.query = "lake"
         shelf.filters.formats = [.dvd, .digital]
-        shelf.filters.year = " "
-        #expect(shelf.filters.activeCount == 3, "Blank text fields don't count")
-        #expect(shelf.searchLabel == "lake")
+        #expect(shelf.filters.activeCount == 2, "Search text and scopes aren't filter-sheet choices")
+        #expect(shelf.isNarrowed)
         #expect(shelf.showResultsLabel == "Show 1 title")
 
         shelf.clearFilters()
         #expect(shelf.filters.activeCount == 0)
-        #expect(shelf.seen == .reviewed)
-        #expect(shelf.searchLabel == "Search titles")
+        #expect(shelf.seen == .watched)
+        #expect(shelf.query == "lake")
+
+        shelf.showEverything()
+        #expect(!shelf.isNarrowed)
+        #expect(shelf.visibleTitles.count == 30)
     }
 
     @Test("Card details show stars once reviewed, otherwise the film rating")

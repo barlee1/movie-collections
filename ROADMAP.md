@@ -1,6 +1,6 @@
 # Rewind Club Roadmap
 
-Plans for the next round of features, plus what it takes to get Rewind Club onto TestFlight and the App Store. Nothing here is built yet. Each feature lists what it does, how it would work, what changes in the code, and open questions.
+Plans for Rewind Club's features, plus what it takes to get it onto TestFlight and the App Store. Milestones 0 to 13 are built; **[Next steps](#next-steps-planned-december-2-2026-built-december-3)** lists what's planned now. Each feature lists what it does, how it would work, what changes in the code, and open questions.
 
 Effort is a rough guess: **S** is a day or less, **M** is a few days, **L** is a week or more.
 
@@ -8,9 +8,17 @@ Effort is a rough guess: **S** is a day or less, **M** is a few days, **L** is a
 
 ## Contents
 
-1. [Recommended order](#recommended-order)
-2. [App Store and TestFlight readiness](#app-store-and-testflight-readiness)
-3. [Feature plans](#feature-plans)
+1. [Next steps (planned December 2, 2026, built December 3)](#next-steps-planned-december-2-2026-built-december-3)
+   - [Milestone 8: Testing catch-up](#milestone-8-testing-catch-up)
+   - [Milestone 9: Quick fixes](#milestone-9-quick-fixes)
+   - [Milestone 10: Cleaner detail screen](#milestone-10-cleaner-detail-screen)
+   - [Milestone 11: Movie posters](#milestone-11-movie-posters)
+   - [Milestone 12: Your lists](#milestone-12-your-lists)
+   - [Milestone 13: Custom fields](#milestone-13-custom-fields)
+   - [Milestone 14: TV app plan](#milestone-14-tv-app-plan)
+2. [Recommended order](#recommended-order) (Milestones 0 to 7, built)
+3. [App Store and TestFlight readiness](#app-store-and-testflight-readiness)
+4. [Feature plans](#feature-plans) (Milestones 0 to 7)
    - [Multiple watch dates](#1-multiple-watch-dates)
    - [New icon for digital copies](#2-new-icon-for-digital-copies)
    - [Trailer link](#3-trailer-link)
@@ -27,8 +35,166 @@ Effort is a rough guess: **S** is a day or less, **M** is a few days, **L** is a
    - [Public or friends-only account](#14-public-or-friends-only-account)
    - [Remove the flip-card carousel](#15-remove-the-flip-card-carousel)
    - [Small fixes: Rewatch and loan return dates](#16-small-fixes-rewatch-and-loan-return-dates)
-4. [Open questions](#open-questions)
-5. [Ideas parking lot](#ideas-parking-lot)
+5. [Open questions](#open-questions)
+6. [Ideas parking lot](#ideas-parking-lot)
+
+---
+
+## Next steps (planned December 2, 2026, built December 3)
+
+Milestones 0 to 7 are built. This is the next round: a testing catch-up, quick fixes, a cleaner detail screen, posters, lists, and custom fields. A separate plan for a TV app is in **[TV_APP_PLAN.md](TV_APP_PLAN.md)**.
+
+| Milestone | What's in it | Effort | Why this order |
+|---|---|---|---|
+| **8. Testing catch-up** | Update every out-of-date test, add tests for Milestones 1 to 7 and Social, make Command-U run everything, run all tests and fix what fails | M | A passing test run first, so the bigger changes below can't quietly break what already works. Tests stay on from here. |
+| **9. Quick fixes** | One date style everywhere, the narrow Locations hint, Watched / Not watched on the Shelf, Reviews moved to Profile, Edit profile moved into Settings | S–M | Small, visible, and no saved-data changes. |
+| **10. Cleaner detail screen** | Grouped "Your progress" box, separate Family box in a different color, a **Loan out** button, and Edit as a full-screen form | M | Makes room on the detail screen before posters, lists, and custom fields add more to it. |
+| **11. Movie posters** | Real posters from TMDB, plus your own uploaded poster for any title | M | The biggest visual upgrade. Starts data version 5. |
+| **12. Your lists** | A **Lists** tab replacing Reviews: starts with "Want to watch" and "Watched", plus any list you make, holding shelf titles or any other movie | L | Needs Reviews moved to Profile first (Milestone 9) and looks best with posters (Milestone 11). |
+| **13. Custom fields** | Your own fields tracked across every title (like "Region", "Steelbook", or "Signed"), shown on the detail screen and managed in Settings | M–L | Built on the full-screen edit form from Milestone 10. |
+| **14. TV app plan** | A plan for a Tonight-only app for Apple TV and other TVs | Written | See TV_APP_PLAN.md. Building it would come after Milestone 13. |
+
+**One update (decided).** Milestones 8 to 13 ship together as one TestFlight update. Posters, lists, and custom fields share a single data version, **`SchemaV5`**, with one lightweight migration from version 4. Build them in milestone order, but don't ship `SchemaV5` to testers until all three are in, so it's never changed after testers have it.
+
+**Testing from here.** Starting with Milestone 8, tests are back on. Each milestone adds tests for what it builds, and every milestone ends with a full test run.
+
+### Status (December 3, 2026): Milestones 8 to 13 built, all 204 tests passing
+
+| Milestone | What was built |
+|---|---|
+| **8. Testing catch-up** | A shared scheme (`MovieCollection.xcscheme`) and test plan (`MovieCollection.xctestplan`) with both test targets, so Command-U runs everything; neither existed before, which is why the test plan showed 0 tests. Out-of-date tests fixed (search, edit, schema, Tonight Rewatch, a UI test whose tap landed on the tab bar). New tests for watch history, locations and loans, reminders, tags, family, sorting, "Own it instead", Friends (circle, handles, invite links, what's shared, the view model), a version 1 to newest migration, and UI tests for poster taps, Loan out, the Edit form, and lists. |
+| **9. Quick fixes** | Every date reads "Nov 9, 2026": `Date.displayText` is pinned to that format, and date pickers are now a `DateRow` that shows that text and opens a calendar, since the system's compact picker switched to "12/16/26" when it chose to. The Locations hint is shorter, so it fits on one line (it was never a narrow column; iOS balanced the two lines). Shelf scopes are All / Not watched / Watched, the poster check means watched, and Tonight's "Seen it?" says "Not watched yet". Profile has **Your reviews**; Edit profile is only in Settings. |
+| **10. Cleaner detail screen** | "Your progress" is a bordered box (watched, the 3 newest watches with "See all", review), Family is its own sage-green box, and under the format there's **Loan out** (or **Mark returned**), **Add to list**, and **Watch trailer**. Loan out opens the Move sheet on Loaned out with the cursor in "Who has it?". **Edit** is a full-screen grouped form (`EditTitleView`, `Route.editTitle`) with Cancel and Save, and asks before discarding changes. |
+| **11. Movie posters** | TMDB posters on the Shelf, Tonight, Reviews, Add, lists, and the detail screen (`w342` and `w780`), cached by iOS 27's `AsyncImage`. Titles matched to TMDB fill in their posters in the background, including older shelves; "no poster" is remembered. **Change poster** on the detail screen: choose a photo (shrunk and saved with the title), or go back to TMDB's or the letter. The letter tile stays underneath, so offline and hand-entered titles look the same as before. |
+| **12. Your lists** | The **Lists** tab replaces Reviews. It starts with 🍿 **Want to watch** and ✅ **Watched** (made once; deleting them sticks). New list with a name, emoji, and color; drag to reorder; swipe to delete. Inside a list: Add movies (shelf and catalog search), a note per movie, your order / A to Z / date added, swipe to remove. Movies not on the shelf open a card with **Add to shelf**, and adding one links it automatically. **Add to list** is on the detail screen and the add form ("Add to a list instead"). Tonight has an **On a list** filter. Deleting a shelf title keeps it on its lists. |
+| **13. Custom fields** | **Settings › Organizing › Custom fields**: Text, Number, Yes/No, Date, or Choice; rename, change type (values that fit are kept), reorder, delete. Filled-in fields show with the film info, and the Edit form has **Your fields**. The Shelf filter has Yes/No and Choice fields. Spreadsheet export adds a column per field, and import fills a field from a column with its name. |
+| **Data version 5** | `SchemaV5` adds `OwnedTitle.posterPath` and `customPoster` (stored outside the database), `MovieList`, `ListEntry`, `CustomField`, and `CustomFieldValue`. Version 4 is frozen in `Models/SchemaV4.swift`; the upgrade is lightweight and covered by the migration test. |
+
+**Not done, for a later round:** sorting the Shelf by a number or date field, sharing a list with a friend, TMDB posters in the Friends feed (feed items don't carry a poster yet), and "Take a photo" for posters (choosing a photo works). The bundled 200-movie catalog has no poster column; those titles get posters once a TMDB key is set.
+
+### Milestone 8: Testing catch-up
+
+**Goal.** A full, passing test run, with tests for everything built since testing paused on October 27.
+
+**Update the tests that are out of date** (each was noted in the milestone logs above):
+- The search UI test (Shelf search became native iOS search in Milestone 1).
+- The filter tests, and Tonight's old "Rating" label (now "Film rating").
+- Tests that set `lastWatched` directly (now watch history), call `updateLocation`, or check a single Letterboxd watch date (Milestone 2).
+- `TonightTests.defaultsToNotReviewed`, which expects Rewatch to return the 2 reviewed titles (Milestone 7 changed Rewatch to mean "watched before").
+- The runtime text check ("1h 39m") that went away with `DeckTests.swift` (Milestone 6).
+
+**Add tests for what's new**
+- **Watch history:** logging, editing, and deleting watches, no future dates, and the version 1 upgrade (`upgradeLegacyData`).
+- **Locations and loans:** move, loan, mark returned (back to the previous place), due dates, overdue, and the reminders rebuilt after shelf changes.
+- **Tags:** unique names ignoring capitals, merge, delete, and the tag filter and search tokens.
+- **Family:** seen and ratings, "Who was there?", "Not seen by", Tonight's group picks, and the age-based rating suggestion.
+- **Own it instead:** where-to-buy parsing, US store links, and the fallback without data.
+- **Social:** `FriendCircle.make` (friends, incoming and outgoing requests, declined, removed, blocked, blocked-by), `SocialHandle` rules and invite links, `sharedItems` following the sharing switches and never including family, and the view model against `InMemorySocialService`.
+- **Data migrations:** a version 1, 2, 3, and 4 store each opens as the current version with nothing lost.
+- **UI tests:** a poster tap opens the detail screen, loaning a disc with a due date, and the Friends screen with sample friends.
+
+**Make Command-U run everything.** Add both test targets to the main scheme and set the unit tests' Host Application, as noted under "Nice to have before beta". Build the app scheme before running unit tests, since they link the app's debug library.
+
+**Done when** every unit and UI test passes on iPhone and on a 13-inch iPad simulator.
+
+### Milestone 9: Quick fixes
+
+| Fix | What changes |
+|---|---|
+| **One date style** | Every date reads like **"Nov 9, 2026"** (month abbreviation, day without a leading zero, year; decided). Most text already does (`Date.displayText`). The leftovers are the system date pickers, which shrink to "11/23/26" when space is tight: give every picker row the label-plus-full-date layout from the Due back fix, and check imports, the CSV export, notifications, and Friends. Add one shared format (`.dateTime.month(.abbreviated).day().year()`) so nothing drifts again. |
+| **Narrow Locations hint** | A fix went in on December 2 (the "Where it is" picker now fills its column), but it hasn't been checked on a device. Check the add form, Edit, and Move on iPhone and iPad; if the hint still wraps early, give it the full row width there too. |
+| **Watched / Not watched on the Shelf** | The Shelf's **All / Not reviewed / Reviewed** become **All / Not watched / Watched** (based on whether a title has any logged watch). The poster's check badge shows **watched** instead of reviewed. To match (decided): Tonight's **Seen it?** keeps "Rewatch" and swaps "Not reviewed yet" for **"Not watched yet"**. Reviews stay on the detail screen for anyone who wants them, but nothing on the Shelf depends on them, which suits people who review on Letterboxd. |
+| **Reviews on Profile** | Profile gets a **Your reviews** row (with the count) that opens today's Reviews screen. The detail screen's "See review" keeps working. This has to land before the Reviews tab is replaced in Milestone 12. |
+| **Edit profile in Settings** | Remove the **Edit profile** button from Profile. Name and photo are edited only in **Settings › Account › Edit**, which already exists. |
+
+**Effort: S–M.** No saved-data changes. Tests to update: the Shelf scope tests and any UI test that taps "Reviewed".
+
+### Milestone 10: Cleaner detail screen
+
+**Goal.** The detail screen has a lot going on. Group it so each part is easy to find.
+
+- **"Your progress" box.** One grouped card on the app's surface color, holding the Watched check, "Last watched … · 3 times", the review stars (or **Add a review**), and the watch history. Show the 3 newest watches with **See all** for the rest, and **Log a watch** at the bottom.
+- **Family box.** Its own grouped card in a **different color** (the sage-green secondary tint, `Theme.Colors.tintSecondary`), so it's clearly separate from your own progress. It holds the "Not seen by" summary and one row per member.
+- **Loan out button.** A clear action button near the top for DVDs: **Loan out** opens the Move sheet already set to Loaned out, with "Who has it?" focused and the Due back switch ready. While it's loaned, the same spot shows **Mark returned**. Hidden for Digital and Streaming titles.
+- **Edit as a full-screen form.** **Edit** pushes a full screen (a standard grouped iOS form) instead of the pop-up sheet, with **Cancel** and **Save** in the toolbar and a "Discard changes?" check if you leave with unsaved edits. Sections: Details, How you have it, Where it is, Tags, Your review, and (from Milestone 13) Your fields. It reuses `EditTitleViewModel`; `EditTitleSheet` becomes a pushed `Route.editTitle`.
+- **Suggested order on the screen:** poster and title, the Loan out / Watch trailer actions, Your progress, Family, Where it is and tags, film info, then "Own it instead".
+
+**Effort: M.** No saved-data changes. On iPad, Your progress and Family go in the right-hand column as today.
+
+### Milestone 11: Movie posters
+
+**Goal.** Real posters on the Shelf, detail screen, Tonight, Lists, and Friends, with the option to use your own image for any title. This replaces the letter placeholder, which an earlier decision kept to avoid network images.
+
+**How it works**
+- **From TMDB.** Titles matched to TMDB get its poster. The catalog already returns a `poster_path`; save it on the title and load images from TMDB's image server at the right size (`w342` for the grid, `w780` for the detail screen).
+- **Your own poster.** On the detail screen and in the edit form: **Change poster** › *Choose a photo*, *Take a photo* (handy for a special edition case), *Use the TMDB poster*, or *Use the letter*. Your image is shrunk and saved with the title, and always wins over TMDB.
+- **Fallback.** No poster, offline with nothing cached, or a hand-entered title: today's letter art, so nothing looks broken.
+- **Caching.** Posters are cached on the phone so the Shelf scrolls smoothly and works offline after the first load.
+- **Imports.** Spreadsheet, Letterboxd, and cover-scan imports pick up TMDB posters for matched titles. The bundled 200-movie catalog gets a poster column too.
+
+**Data changes (`SchemaV5`).** `OwnedTitle` gets `posterPath: String?` (TMDB) and `customPoster: Data?`, stored outside the database with `@Attribute(.externalStorage)` so the store stays small.
+
+**Other changes.** The TMDB credit already covers images. The privacy policy notes that poster images load from TMDB's image server. Custom posters stay on the phone and aren't shared with friends. Friends' feed items can show TMDB posters, which needs the TMDB ID in the shared item.
+
+**Effort: M.**
+
+### Milestone 12: Your lists
+
+**Goal.** Replace the **Reviews** tab with **Lists**: lists you make out of your movies or any movie, like "Want to watch", "Watched", "Want to buy", or "Show Babe these movies".
+
+**How it works**
+- **The Lists tab** (icon `list.bullet.rectangle`) shows every list with its name, count, and a strip of its first posters. It starts with **Want to watch** and **Watched** (decided), which can be renamed or deleted like any other list. **Watched** is for movies you've seen anywhere, including ones that aren't on your shelf (in theaters, at a friend's house). Shelf titles already keep their own watch history, so adding one to Watched doesn't log a watch. **New list** makes your own, with a name and a color or emoji.
+- **Any movie can go on a list,** whether or not it's on your shelf. Add from:
+  - a title's detail screen (**Add to list**),
+  - Add › search results, for movies you don't own (**Add to a list** instead of adding to the shelf),
+  - inside a list (**Add movies**, with the same catalog and TMDB search).
+- **Inside a list:** a poster grid or rows, a note per movie ("Babe will love the ending"), drag to reorder, swipe to remove, and sort by your order, A to Z, or date added. Tapping a shelf title opens its detail screen; tapping a movie you don't own opens a simple catalog view with **Add to shelf**.
+- **"Got it."** On a list item you don't own, **Add to shelf** opens the add form already filled in. Once it's on your shelf, the list item links to it automatically.
+- **Tonight:** an optional **On a list** filter (for example, only "Want to watch").
+- **Export:** each list can be shared as text or CSV.
+
+**Data changes (`SchemaV5`).** A new `MovieList` (name, color or emoji, sort order, date made) and `ListEntry` (list, sort order, note, date added, and either a shelf `OwnedTitle` or a catalog snapshot: TMDB ID, title, year, poster path). Deleting a shelf title keeps its list entries by turning them into catalog snapshots.
+
+**Navigation.** `AppTab.reviews` becomes `.lists`. The Reviews screen stays as a pushed screen, opened from Profile (Milestone 9) and the detail screen's "See review".
+
+**Later:** sharing a list with a friend through Social.
+
+**Effort: L.**
+
+### Milestone 13: Custom fields
+
+**Goal.** Track anything you want across every title: "Region", "Steelbook", "Signed copy", "Bought from", "Watched in theaters". Each one shows up on every title's detail screen as another field.
+
+**How it works**
+- **Settings › Organizing › Custom fields:** add, rename, reorder by dragging, and delete (with a confirmation saying how many titles have a value). Each field has a type:
+  - **Text** (like "Bought from"),
+  - **Number** (like "Price paid"),
+  - **Yes/No** (like "Steelbook"),
+  - **Date** (like "Watched in theaters"),
+  - **Choice**, picked from options you list (like "Region": A, B, Free).
+- **Detail screen:** filled-in fields appear with the film info, for example "Region: A". Empty ones are hidden, so they don't add clutter.
+- **Edit form:** a **Your fields** section with the right control for each type: a text field, a number field, a switch, a date picker, or a menu.
+- **Shelf:** filter by a field ("Steelbook: Yes") and, for number and date fields, sort by it.
+- **Spreadsheet import and export:** each custom field becomes a CSV column by name, so a collection spreadsheet round-trips.
+- **Changing a type** asks first and converts what it can (for example, Text to Choice keeps values that match an option).
+
+**Data changes (`SchemaV5`).** A new `CustomField` (name, type, choice options, sort order) and `CustomFieldValue` (field, title, and the value stored as text, number, yes/no, or date). Deleting a field or a title removes its values. Custom fields stay on the phone and aren't shared with friends.
+
+**Name (decided).** **Custom fields** everywhere in the app. In spreadsheet import and export, each one is still a column.
+
+**Effort: M–L.**
+
+### Milestone 14: TV app plan
+
+Written as **[TV_APP_PLAN.md](TV_APP_PLAN.md)**: a Tonight-only app for Apple TV first, then Google TV / Android TV and Fire TV, with others (Samsung, LG, Roku) after that. You sign in from the phone, pick filters and a movie, and **Watch this** opens the streaming app or shows where the DVD is, and logs the watch.
+
+### Decisions for this round (December 2, 2026)
+
+1. **Date style:** "Nov 9, 2026", with no leading zero.
+2. **Tonight's "Seen it?":** "Not reviewed yet" becomes **"Not watched yet"**, matching the Shelf.
+3. **Starter lists:** everyone starts with **Want to watch** and **Watched**.
+4. **Name:** **Custom fields**.
+5. **Shipping:** Milestones 8 to 13 go out together in **one update**, with one data version (`SchemaV5`).
 
 ---
 
@@ -43,11 +209,13 @@ The goal is to get a beta into testers' hands quickly, then ship improvements as
 | **2. Collection depth** | Multiple watch dates, locations, tags | These change the saved data, so they're grouped into one data update. |
 | **3. Family** | Family members, who has seen what, family ratings | Builds on watch history from milestone 2. |
 | **4. Own it instead** | Subscription suggestions, buy links | Needs real "where to buy" data, which comes with the catalog upgrade. |
-| **5. Social** | Accounts, following friends, public or friends-only | Needs a server, sign-in, and extra App Store rules. Biggest piece. |
+| **5. Social** (built) | Accounts, following friends, public or friends-only | Needs a server, sign-in, and extra App Store rules. Biggest piece. |
 | **6. Straight to details** (built) | Remove the flip-card carousel: tapping a movie anywhere opens its detail screen | Doesn't depend on anything else and is small. |
 | **7. Small fixes** (built) | Tonight's "Rewatch" means "watched before"; loan return dates with a reminder | Answers to open questions 2 and 3. Small and on-device only. |
 
 **Order from here (decided November 9, 2026):** Milestone 6, then 7, then 5. Social waits for the Apple Developer Program membership, since CloudKit and Sign in with Apple can't be tried on a device without it.
+
+**Update (December 2, 2026):** Every milestone is now built, and the small leftovers are fixed. You've enrolled in the Apple Developer Program. Social is in the code with its capabilities; to try it, pick your team and follow the Friends setup in TESTFLIGHT.md.
 
 ### Milestone 1 status (October 27, 2026): built
 
@@ -124,7 +292,55 @@ The goal is to get a beta into testers' hands quickly, then ship improvements as
 | VoiceOver fix | Shelf posters' accessibility frames were about 252 pt wide (overlapping their neighbors) because the poster art's corner circle hung past the edge. It's now drawn in a Canvas, so each frame matches its poster (174 pt on iPhone 17). |
 | Layout fix | The Move sheet no longer shrinks to a narrow column when Shelf is picked. |
 
-**Checked on the simulator:** poster frames, loaning with a due date and marking it returned, and the Tonight changes. The reminder itself wasn't tried, since the test mode used turns notifications off. **Tests are out of date:** `TonightTests.defaultsToNotReviewed` expects Rewatch to return the 2 reviewed titles. **Small leftovers:** the "Due back on" picker shows "11/23/26" while "Since" shows "Nov 9, 2026", and the Locations hint under the picker wraps narrower than the column.
+**Checked on the simulator:** poster frames, loaning with a due date and marking it returned, and the Tonight changes. The reminder itself wasn't tried, since the test mode used turns notifications off. **Tests are out of date:** `TonightTests.defaultsToNotReviewed` expects Rewatch to return the 2 reviewed titles. **Small leftovers (fixed December 2, 2026):** the "Since" and "Due back on" pickers now both show the full "Nov 9, 2026" style, and the Locations hint wraps at the column's edge.
+
+### iPad and resizable layouts (November 18, 2026): built
+
+| Change | What was done |
+|---|---|
+| iPad | The app now runs on iPad (`TARGETED_DEVICE_FAMILY = 1,2`) in all four orientations, with a generated launch screen and no full-screen lock, so it also works in Split View and Stage Manager. The code had no legacy screen-size APIs to replace. |
+| Readable width | Screens keep their content in a centered column up to 720 pt wide (`readableWidth()` in ScreenChrome, sizes in `Theme.Layout`), so text and forms don't stretch across a 13-inch screen. The scroll area stays full width. Sheets already appear as centered form sheets. |
+| Detail screen | With regular width (iPad, or a wide window) it's two columns up to 1040 pt: poster and info on the left, progress, family, and "Own it instead" on the right. Narrow windows and iPhone stack them as before. |
+| Shelf | The poster grid fills the width: 6 columns on a 13-inch iPad in portrait, 8 in landscape. |
+| Tab bar and Tonight | The tab buttons and the "Pick one for me" bar stay grouped in the middle (up to 640 pt). On iPad, Tonight's Mood and Genre rows wrap instead of scrolling sideways. |
+
+**Checked on the iPad Pro 13-inch simulator** in portrait and landscape: Shelf, detail, Tonight, Add, Reviews, Profile, and Settings, with no overlap or crashes.
+
+**Redesigned for iPad (same day).** On iPad full screen or a large window (`usesWideLayout`: regular width and height), the app now:
+- Uses a **sidebar** on the left ("Rewind Club" and the five tabs) instead of the bottom bar.
+- Draws everything **two text sizes larger** than the person's own setting.
+- Shows **bigger Shelf posters** (3 across in portrait, 4 in landscape) and a 300 × 450 poster on the detail screen, whose right column opens with the title as a large heading.
+- Puts **Tonight's filters beside a results panel** with the match count, "Pick one for me", and every matching poster, updating as filters change.
+- Lays out **Settings, Profile, Reviews, and Add in two columns**.
+
+iPhone, iPhone landscape, and narrow iPad windows (Split View) keep the phone layout. The tab highlight now switches instantly, without fading through a brown blend. Checked again on the 13-inch simulator in both orientations. Not yet tried: iPad mini, Split View sizes, and a real iPad. **Small leftovers:** fixed December 2, 2026: in two columns, the poster, genres, and format now line up on the left with the info rows. iPhone keeps the centered poster as the design's hero. Very long titles still shorten on Shelf tiles. That's on purpose for a fixed-size poster, and VoiceOver reads the full title.
+
+### Milestone 5 status (December 2, 2026): built, needs CloudKit setup
+
+| Feature | What was built |
+|---|---|
+| Sign in with Apple | Profile › Friends (or Settings › Account › Set up Friends) shows what Friends does and a **Sign in with Apple** button. Only the name scope is asked for. The Apple user ID is kept on the phone, and at launch the app checks it's still valid, signing out of Friends if it was revoked. The on-phone profile stays as it is, and its name becomes the friends account's name (kept in step when it's edited). The profile photo isn't uploaded. |
+| @handle | After signing in: "Pick your handle", suggested from the profile name. 3 to 20 lowercase letters, numbers, or underscores, and unique (each handle is its own CloudKit record, so a second claim fails). Can't be changed later. |
+| Mutual friends | **Find people** looks up an exact @handle. Only Public accounts are found, unless you opened their invite link or they asked you first. **Add friend** sends a request; they **Accept** or **Decline** under **Requests (n)**. Requests you sent can be cancelled. Friends can be removed. |
+| Invite links | **Invite** shares `rewindclub://friend/<handle>` through the share sheet. Tapping it opens Friends with that person ready to add, even if they're Friends only. |
+| Feed | Newest first: reviews (the dark review card, with stars and text), watches ("Watched Paddington 2 (2017)" with the note), and shelf titles ("Added Arrival (2016) · DVD"). Pull to refresh. |
+| Sharing | Settings › Account › Friends: **Friends only** (default) or **Public**, and switches for reviews and ratings, shelf, and watch activity (all on). The shelf is republished two seconds after any change, sending only what changed; turning a switch off removes those items. Up to 100 recent watches are shared. Who watched with you, family ratings, locations, loans, tags, and services are never sent. |
+| Report and block | Every person and feed item has **Report** (an email to `AppInfo.feedbackEmail` with their handle and the item) and **Block** (hides them both ways and stops requests, after a confirmation). Report appears once the feedback email is set. |
+| Delete account | Settings › Account › **Delete friends account** removes the handle, account, friendships, and everything shared, after a confirmation (App Store guideline 5.1.1(v)). **Sign out of Friends** leaves the account in iCloud. "Delete all data" signs out of Friends without deleting it. |
+| Sample friends | Removed (`FriendReview` and its samples). Previews and UI tests use `InMemorySocialService`, which has three sample people. |
+| How it's stored | CloudKit's public database, four record types: `Account`, `Handle`, `FriendLink`, `Activity`. Each person writes only their own records, since only a record's creator can change it. A friendship is two `FriendLink`s, one each way, both in the `friend` state. See DATA_DESIGN.md. |
+| Shelf stays local | The app now has CloudKit, so the SwiftData store sets `cloudKitDatabase: .none` to keep the shelf on the phone. Without it the store wouldn't open. |
+
+**Checked:** the app and test targets build, and the Friends previews (signed in with sample friends, and signed out) render. **Not yet tried:** real CloudKit and Sign in with Apple, which need the team picked, an iCloud-signed-in device, and the CloudKit indexes (TESTFLIGHT.md › Set up Friends). Two accounts are needed to try requests end to end. **Tests:** none added; `ModelTests` "Friend initials" now checks `SocialAccount.initials` since the sample reviews are gone.
+
+**Fixed the same day:**
+- **Friends only is now enforced by iCloud.** Shared items moved out of the public database into a "Shared" zone in each person's *private* database, shared with a zone-wide `CKShare` (`publicPermission = .none`). On every refresh, the share's participants are set to exactly the current friends (added read-only by their iCloud user ID), so removing or blocking someone takes their access away. Each phone accepts its friends' shares and reads them from the shared database. The share link is on the public Account record, which is safe because only added participants can open it. Public now means "can be found by @handle"; either way only friends see what's shared. `CKSharingSupported` is in the Info.plist. Still public: names, handles, sharing switches, and friend links, which are needed to find people and send requests.
+- **Sign in with Apple is revoked on account deletion.** Delete friends account asks the person to confirm with Apple, sends the fresh one-time code to `supabase/functions/revoke-apple-signin` (a stateless Supabase Edge Function that holds the Sign in with Apple key), and the function trades the code for a token and revokes it. No database. If `AppInfo.appleRevocationURL` isn't set or the call fails, the data is still deleted and the person is told how to turn off Sign in with Apple in Settings. Setup is in TESTFLIGHT.md.
+
+**Still to know:**
+- **A friend's items show up after both phones refresh,** since each phone adds the other to its share and accepts theirs.
+- **Handles can't be changed,** and search is exact @handle only.
+- **No push notifications** for new requests yet; they show next time Friends is opened. (The iCloud capability added `aps-environment`, which CloudKit subscriptions could use later.)
 
 Milestones 0 and 1 together are the fastest path to a useful beta. Social features can wait for a later beta, and they bring the most App Store review requirements.
 
@@ -149,7 +365,7 @@ All the code work is done. What's left needs your Apple and TMDB accounts. Follo
 | Feedback link | **Done in code.** "Send feedback" appears in Profile › About once `AppInfo.feedbackEmail` is set. |
 | Export compliance | **Done.** `ITSAppUsesNonExemptEncryption = NO`. |
 | Privacy manifest | **Done.** `PrivacyInfo.xcprivacy` declares the UserDefaults reason (CA92.1) and no tracking. |
-| iPhone only | **Done.** `TARGETED_DEVICE_FAMILY = 1`. "Designed for iPhone" on Mac and Vision Pro is turned off. |
+| Devices | **Changed November 18, 2026:** iPhone and iPad (`TARGETED_DEVICE_FAMILY = 1,2`). "Designed for iPhone" on Mac and Vision Pro is still off. |
 | App category | **Done.** Entertainment. |
 | Formatter cleanup | **Done.** `.swift-format` matches the project's 4-space style; all 249 style issues fixed. |
 | TestFlight text | **Written:** the beta description and "What to Test" are in TESTFLIGHT.md. |
@@ -516,7 +732,7 @@ Simple on and off choices are saved with `@AppStorage`. Lists like locations, ta
 | **CloudKit** (Apple) | No server to run, cheap or free at small scale, uses the person's iCloud, Apple handles security | Apple devices only. Public search and following need careful design in CloudKit's public database. |
 | **Supabase** or **Firebase** | Full control, easy search, works on Android and the web later | Another service to run and pay for. You handle sign-in, security rules, and moderation tools. |
 
-**Recommendation.** Start with **CloudKit plus Sign in with Apple** for the beta, since it's iPhone-only and cheapest to run. Choose Supabase if an Android version or website is likely soon.
+**Recommendation.** Start with **CloudKit plus Sign in with Apple** for the beta, since it's Apple-only (iPhone and iPad) and cheapest to run. Choose Supabase if an Android version or website is likely soon.
 
 **How it works**
 - **A profile handle,** like @kylee, made during onboarding when social features ship.
@@ -628,8 +844,8 @@ Keeping a small bundled catalog as an offline fallback is a good idea.
 6. ~~**Social server.**~~ Decided: CloudKit, with Sign in with Apple only.
 7. ~~**Account default.**~~ Decided: Friends only.
 8. ~~**Beta catalog.**~~ Decided: switch to the TMDB API in Milestone 0, with the bundled 200 movies as the offline fallback.
-9. **Developer account.** Not enrolled yet (November 9, 2026). Needed for TestFlight, CloudKit, and Sign in with Apple, so Milestone 5 waits on it. (Bundle ID decided: keep `brownk1.MovieCollection`.)
-10. ~~**Devices.**~~ Decided: iPhone only for the beta.
+9. ~~**Developer account.**~~ Enrolled (December 2, 2026). Pick the team in Signing & Capabilities before trying Friends or uploading to TestFlight. (Bundle ID decided: keep `brownk1.MovieCollection`.)
+10. ~~**Devices.**~~ Decided: iPhone only for the beta, then changed on November 18, 2026 to iPhone and iPad.
 11. ~~**Buy-link region.**~~ Decided for now: the phone's country, falling back to the US. Store search links are US sites; other countries use TMDB's where-to-watch page.
 12. ~~**Flip cards and the class rubric.**~~ Decided: grading doesn't need them anymore, so Milestone 6 can remove the carousel.
 13. **Feedback and report email.** You're setting up a dedicated address. Send it over to fill in `AppInfo.feedbackEmail`, which turns on "Send feedback" and gives Social's reports somewhere to go.

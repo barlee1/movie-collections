@@ -1,0 +1,9 @@
+{
+  "id" : "02b78ac6-acf4-4127-900c-073bb1213841",
+  "targets" : [
+    {
+      "id" : "603cab84-b4cd-43f9-ab10-05e456723327",
+      "name" : "MovieCollection"
+    }
+  ]
+}

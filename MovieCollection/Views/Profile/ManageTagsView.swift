@@ -59,6 +59,7 @@ struct ManageTagsView: View {
                 }
             }
         }
+        .readableWidth()
         .scrollContentBackground(.hidden)
         .background(Theme.Colors.background.ignoresSafeArea())
         .foregroundStyle(Theme.Colors.text)

@@ -51,7 +51,7 @@ struct ChipButton: View {
     @Previewable @State var selected = "All"
     VStack(alignment: .leading, spacing: 16) {
         HStack(spacing: 8) {
-            ForEach(["All", "Not reviewed", "Reviewed"], id: \.self) { option in
+            ForEach(["All", "Not watched", "Watched"], id: \.self) { option in
                 ChipButton(label: option, isOn: selected == option) { selected = option }
             }
         }

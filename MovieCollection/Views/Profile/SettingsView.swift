@@ -3,7 +3,8 @@
 //  MovieCollection
 //
 //  Purpose: Settings, opened from the gear on Profile: account (name and
-//  photo), streaming services, suggestions ("Own it instead"), family, organizing (locations and
+//  photo, plus the friends account: Public or Friends only, what's shared,
+//  and deleting it), streaming services, suggestions ("Own it instead"), family, organizing (locations and
 //  tags), data (import, CSV export, sample movies, delete everything), and About (feedback,
 //  privacy, TMDB and JustWatch credits, version).
 //  Used in: RootTabView (Route.settings).
@@ -13,13 +14,16 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(AppViewModel.self) private var appModel
+    @Environment(SocialViewModel.self) private var social
     @Environment(AppRouter.self) private var router
+    @State private var isConfirmingAccountDeletion = false
     @State private var isEditingProfile = false
     @State private var isEditingSubscriptions = false
     @State private var isConfirmingSampleRemoval = false
     @State private var isConfirmingDeleteAll = false
     @State private var exportURL: URL?
     @State private var message: String?
+    @Environment(\.usesWideLayout) private var usesWideLayout
 
     var body: some View {
         ScrollView {
@@ -27,17 +31,35 @@ struct SettingsView: View {
                 BackButton()
                 ScreenHeader(title: "Settings", titleSize: 34)
 
-                accountSection
-                servicesSection
-                suggestionsSection
-                familySection
-                organizingSection
-                dataSection
-                aboutSection
+                // iPad: you and your services on the left, organizing and data on the right.
+                if usesWideLayout {
+                    HStack(alignment: .top, spacing: 32) {
+                        VStack(alignment: .leading, spacing: 26) {
+                            accountSection
+                            servicesSection
+                            suggestionsSection
+                            familySection
+                        }
+                        VStack(alignment: .leading, spacing: 26) {
+                            organizingSection
+                            dataSection
+                            aboutSection
+                        }
+                    }
+                } else {
+                    accountSection
+                    servicesSection
+                    suggestionsSection
+                    familySection
+                    organizingSection
+                    dataSection
+                    aboutSection
+                }
             }
-            .padding(.horizontal, Theme.Spacing.page)
+            .padding(.horizontal, usesWideLayout ? 36 : Theme.Spacing.page)
             .padding(.top, 16)
             .padding(.bottom, 32)
+            .readableWidth(usesWideLayout ? Theme.Layout.wideWidth : Theme.Layout.readableWidth)
         }
         .themedScreen()
         // A fresh export file whenever the shelf changes, ready to share.
@@ -61,12 +83,30 @@ struct SettingsView: View {
         .confirmationDialog("Delete all your data?", isPresented: $isConfirmingDeleteAll, titleVisibility: .visible) {
             Button("Delete Everything", role: .destructive) {
                 if appModel.deleteAllData() {
+                    // The friends account stays in iCloud; this phone just leaves it.
+                    social.signOut()
                     // The signed-out Profile shows sign-in, so leave Settings.
                     router.select(.shelf)
                 }
             }
         } message: {
-            Text("This removes every title, review, family member, and your profile from this phone. It can't be undone. Export your shelf first to keep a copy.")
+            Text("This removes every title, review, family member, and your profile from this phone. It can't be undone. Export your shelf first to keep a copy. Your friends account isn't deleted; delete it under Account › Friends.")
+        }
+        .confirmationDialog("Delete your friends account?", isPresented: $isConfirmingAccountDeletion, titleVisibility: .visible) {
+            Button("Delete Friends Account", role: .destructive) {
+                Task {
+                    switch await social.deleteAccount() {
+                    case .deleted:
+                        message = "Your friends account, handle, friendships, and everything you shared were deleted, and Sign in with Apple was turned off for Rewind Club."
+                    case .deletedButAppleAccessRemains:
+                        message = "Your friends account, handle, friendships, and everything you shared were deleted. To also turn off Sign in with Apple, open the Settings app › your name › Sign in with Apple › Rewind Club › Stop Using Apple Account."
+                    case nil:
+                        break
+                    }
+                }
+            }
+        } message: {
+            Text("This deletes your @handle, your friendships, and everything you've shared from iCloud, and turns off Sign in with Apple for Rewind Club. You'll confirm with Apple first. Your shelf on this phone stays. It can't be undone.")
         }
         .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             Button("OK", role: .cancel) {}
@@ -88,7 +128,70 @@ struct SettingsView: View {
                     .buttonStyle(.pill(.secondary, fontSize: 15, height: 36, fullWidth: false))
                     .accessibilityLabel("Edit profile")
             }
+            friendsAccount
         }
+    }
+
+    /// The friends account: who can find you, what you share, and leaving or deleting it.
+    @ViewBuilder
+    private var friendsAccount: some View {
+        Divider().padding(.vertical, 8)
+        SectionLabel(text: "Friends", size: 12)
+        if let account = social.account {
+            Text("You're @\(account.handle)")
+                .font(Theme.Fonts.body(15, weight: .semibold))
+            Picker("Who can find you", selection: Binding(
+                get: { account.isPublic },
+                set: { isPublic in Task { await social.setPublic(isPublic) } }
+            )) {
+                Text("Friends only").tag(false)
+                Text("Public").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .padding(.vertical, 4)
+            Text(account.isPublic
+                ? "Anyone can find you by @handle and send a request. Only friends see what you share."
+                : "You don't show up in search. People add you with your invite link, and only friends see what you share.")
+                .font(Theme.Fonts.body(13, relativeTo: .footnote))
+                .foregroundStyle(Theme.Colors.textMuted)
+            sharingToggle("Reviews and ratings", systemImage: "star", isOn: \.reviews, account: account)
+            sharingToggle("Your shelf", systemImage: "film.stack", isOn: \.shelf, account: account)
+            sharingToggle("Watch activity", systemImage: "eye", isOn: \.watchActivity, account: account)
+            Text("Family members, who you watched with, and their ratings are never shared.")
+                .font(Theme.Fonts.body(13, relativeTo: .footnote))
+                .foregroundStyle(Theme.Colors.textMuted)
+            row("Sign out of Friends", systemImage: "rectangle.portrait.and.arrow.right") { social.signOut() }
+            Button(role: .destructive) {
+                isConfirmingAccountDeletion = true
+            } label: {
+                rowLabel("Delete friends account", systemImage: "person.crop.circle.badge.xmark", color: Theme.Colors.error)
+            }
+            .buttonStyle(.plain)
+        } else {
+            row("Set up Friends", detail: "Sign in with Apple", systemImage: "person.2") { router.push(.friends) }
+        }
+    }
+
+    private func sharingToggle(
+        _ title: String, systemImage: String, isOn keyPath: WritableKeyPath<SocialSharing, Bool>, account: SocialAccount
+    ) -> some View {
+        Toggle(isOn: Binding(
+            get: { account.sharing[keyPath: keyPath] },
+            set: { newValue in
+                var sharing = account.sharing
+                sharing[keyPath: keyPath] = newValue
+                Task { await social.setSharing(sharing) }
+            }
+        )) {
+            Label {
+                Text("Share \(title.lowercased())")
+            } icon: {
+                Image(systemName: systemImage).frame(width: 24)
+            }
+            .font(Theme.Fonts.body(16, weight: .semibold))
+        }
+        .tint(Theme.Colors.action)
+        .frame(minHeight: 44)
     }
 
     private var servicesSection: some View {
@@ -143,6 +246,11 @@ struct SettingsView: View {
         section("Organizing") {
             row("Locations", detail: "\(appModel.locations.count)", systemImage: "mappin.and.ellipse") { router.push(.manageLocations) }
             row("Tags", detail: appModel.tags.isEmpty ? "None yet" : "\(appModel.tags.count)", systemImage: "tag") { router.push(.manageTags) }
+            row(
+                "Custom fields",
+                detail: appModel.customFields.isEmpty ? "None yet" : "\(appModel.customFields.count)",
+                systemImage: "list.bullet.rectangle.portrait"
+            ) { router.push(.manageCustomFields) }
             if !appModel.loanedOutTitles.isEmpty {
                 Text("Loaned out: " + appModel.loanedOutTitles.map { title in
                     let details = [title.loanedTo, title.loanDueOn.map { "due \($0.displayText)" }].compactMap { $0 }
@@ -262,7 +370,7 @@ struct SettingsView: View {
     }
 
     private func refreshExport() {
-        exportURL = try? CollectionExporter.exportFile(for: appModel.titles)
+        exportURL = try? CollectionExporter.exportFile(for: appModel.titles, customFields: appModel.customFields)
     }
 }
 
@@ -272,6 +380,7 @@ struct SettingsView: View {
         SettingsView()
     }
     .environment(appModel)
+    .environment(SocialViewModel.preview(signedIn: true))
     .environment(AppRouter())
     .task { await appModel.start() }
 }

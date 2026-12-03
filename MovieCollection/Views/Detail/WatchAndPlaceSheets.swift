@@ -48,8 +48,7 @@ struct WatchSheet: View {
                 Text(titleName)
                     .font(Theme.Fonts.heading(22, relativeTo: .title2))
                 // Watches can't be in the future.
-                DatePicker("Watched on", selection: $date, in: ...Date.now, displayedComponents: .date)
-                    .font(Theme.Fonts.body(16))
+                DateRow(label: "Watched on", selection: $date, latest: .now)
                 TextField("Note (optional), e.g. Movie night with the kids", text: $note, axis: .vertical)
                     .lineLimit(1...4)
                     .pillField()
@@ -111,13 +110,20 @@ struct MoveDiscSheet: View {
     @State private var loanedOn: Date
     @State private var dueBack: Date?
     @Environment(\.dismiss) private var dismiss
+    /// Opened from the detail screen's Loan out: starts on Loaned out.
+    private let startsLoanedOut: Bool
 
     /// `onSave` gets the place, who has it, since when, and when it's due back.
-    init(title: OwnedTitle, locations: [StorageLocation], onSave: @escaping (StorageLocation, String?, Date, Date?) -> Void) {
+    init(
+        title: OwnedTitle, locations: [StorageLocation], startsLoanedOut: Bool = false,
+        onSave: @escaping (StorageLocation, String?, Date, Date?) -> Void
+    ) {
         self.title = title
         self.locations = locations
         self.onSave = onSave
-        _selection = State(initialValue: title.storageLocation)
+        self.startsLoanedOut = startsLoanedOut
+        _selection = State(
+            initialValue: startsLoanedOut ? locations.first { $0.role == .loanedOut } : title.storageLocation)
         _loanedTo = State(initialValue: title.loanedTo ?? "")
         _loanedOn = State(initialValue: title.loanedOn ?? .now)
         _dueBack = State(initialValue: title.loanDueOn)
@@ -128,7 +134,7 @@ struct MoveDiscSheet: View {
             ScrollView {
                 DiscLocationPicker(
                     locations: locations, selection: $selection, loanedTo: $loanedTo, loanedOn: $loanedOn,
-                    dueBack: $dueBack)
+                    dueBack: $dueBack, focusesBorrower: startsLoanedOut)
                     // Full width, so the sheet doesn't shrink to a narrow column with fewer fields.
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, Theme.Spacing.page)
@@ -136,7 +142,7 @@ struct MoveDiscSheet: View {
             }
             .foregroundStyle(Theme.Colors.text)
             .background(Theme.Colors.background.ignoresSafeArea())
-            .navigationTitle("Where is it?")
+            .navigationTitle(startsLoanedOut ? "Loan out" : "Where is it?")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

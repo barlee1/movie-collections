@@ -33,8 +33,15 @@ final class AppViewModel {
     private(set) var locations: [StorageLocation] = []
     /// The people the user watches with, in the user's order. At most `FamilyMember.limit`.
     private(set) var familyMembers: [FamilyMember] = []
+    /// The user's lists, in their order. Starts with "Want to watch" and "Watched".
+    private(set) var lists: [MovieList] = []
+    /// Things the user tracks across every title, in their order.
+    private(set) var customFields: [CustomField] = []
     /// Set when saving fails; ContentView shows it in an alert.
     var errorMessage: String?
+    /// Goes up every time the shelf reloads after a change, so Social knows
+    /// to republish what the user shares.
+    private(set) var shelfRevision = 0
 
     let store: CollectionStore
 
@@ -75,6 +82,8 @@ final class AppViewModel {
         didSet { settings.set(showsOwnItSuggestions, forKey: Self.ownItKey) }
     }
     static let ownItKey = "showsOwnItSuggestions"
+    /// Set once the starter lists were made, so deleting them doesn't bring them back.
+    static let starterListsKey = "addedStarterLists"
 
     /// Adds the sample shelf once the catalog loads. For previews and UI tests.
     @ObservationIgnored var loadsSampleShelfOnStart = false
@@ -205,6 +214,8 @@ final class AppViewModel {
         }
         guard cleared else { return false }
         settings.removeObject(forKey: Self.legacySubscriptionsKey)
+        // A fresh start gets the starter lists again.
+        _ = perform("add the starter lists") { try store.addStarterLists() }
         shelfSortOrder = .aToZ
         suggestsRatingsFromAges = true
         includesYouInFamily = true
@@ -231,6 +242,10 @@ final class AppViewModel {
             }
             // Version 1 shelves: last-watched dates become watch history, DVDs go on the Shelf.
             try store.upgradeLegacyData()
+            if !settings.bool(forKey: Self.starterListsKey) {
+                try store.addStarterLists()
+                settings.set(true, forKey: Self.starterListsKey)
+            }
             try reloadShelf()
             loadState = .ready
         } catch {
@@ -247,6 +262,9 @@ final class AppViewModel {
         tags = try store.allTags()
         locations = try store.allLocations()
         familyMembers = try store.allFamilyMembers()
+        lists = try store.allLists()
+        customFields = try store.allCustomFields()
+        shelfRevision += 1
     }
 
     // MARK: - Derived shelf values
@@ -314,6 +332,20 @@ final class AppViewModel {
         guard let remoteCatalog, let details = try? await remoteCatalog.movieDetails(id: movie.id) else { return movie }
         fetchedMovies[details.id] = details
         return details
+    }
+
+    /// Keeps a movie for this session, so a route can open the add form with it by ID.
+    func remember(_ movie: Movie) {
+        if fetchedMovies[movie.id] == nil || fetchedMovies[movie.id]?.isSummary == true {
+            fetchedMovies[movie.id] = movie
+        }
+    }
+
+    /// TMDB's poster path for a movie: "" if TMDB has none, nil if it can't be reached.
+    func posterPath(forCatalogID id: Int) async -> String? {
+        guard let remoteCatalog, let details = try? await remoteCatalog.movieDetails(id: id) else { return nil }
+        fetchedMovies[id] = details
+        return details.posterPath ?? ""
     }
 
     /// Where a movie can be bought in the user's country, from TMDB. Nil for
@@ -386,8 +418,8 @@ final class AppViewModel {
 // MARK: - Display formatting
 
 extension Date {
-    /// Dates as shown across the app, e.g. "Sep 25, 2024".
-    var displayText: String { formatted(date: .abbreviated, time: .omitted) }
+    /// Dates as shown across the app: month abbreviation, day, year, e.g. "Nov 9, 2026".
+    var displayText: String { formatted(.dateTime.month(.abbreviated).day().year()) }
 }
 
 extension Double {

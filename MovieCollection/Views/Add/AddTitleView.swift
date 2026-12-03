@@ -55,6 +55,7 @@ struct AddTitleView: View {
             .padding(.horizontal, Theme.Spacing.page)
             .padding(.top, 16)
             .padding(.bottom, 24)
+            .readableWidth()
         }
         .scrollDismissesKeyboard(.interactively)
         .themedScreen()
@@ -121,7 +122,7 @@ struct AddTitleView: View {
 
     private func suggestionRow(_ movie: Movie) -> some View {
         HStack(spacing: 12) {
-            PosterArt(title: movie.title, letter: movie.posterLetter)
+            PosterArt(title: movie.title, letter: movie.posterLetter, source: .of(movie))
                 .frame(width: 30, height: 42)
                 .clipShape(.rect(cornerRadius: 6))
             VStack(alignment: .leading, spacing: 2) {
@@ -224,9 +225,7 @@ struct AddTitleView: View {
                 .font(Theme.Fonts.body(16))
                 .tint(Theme.Colors.action)
             if viewModel.hasWatched {
-                DatePicker("Date", selection: $viewModel.lastWatched, in: ...Date.now, displayedComponents: .date)
-                    .font(Theme.Fonts.body(16))
-                    .tint(Theme.Colors.action)
+                DateRow(label: "Date", selection: $viewModel.lastWatched, latest: .now)
             }
         }
     }
@@ -246,6 +245,15 @@ struct AddTitleView: View {
                 Text(hint)
                     .font(Theme.Fonts.body(13, relativeTo: .footnote))
                     .foregroundStyle(Theme.Colors.textMuted)
+            }
+            // Don't own it? Save it to a list, like "Want to watch", instead of the shelf.
+            if let movie = viewModel.pickedMovie {
+                AddToListMenu(item: .movie(movie)) {
+                    Label("Add to a list instead", systemImage: "list.bullet.rectangle")
+                        .font(Theme.Fonts.body(14, weight: .semibold))
+                        .foregroundStyle(Theme.Colors.link)
+                        .frame(minHeight: 36)
+                }
             }
         }
         .padding(.horizontal, Theme.Spacing.page)

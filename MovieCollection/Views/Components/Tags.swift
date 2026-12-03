@@ -96,6 +96,9 @@ struct FormatBadge: View {
             Text(format.rawValue.uppercased())
                 .font(Theme.Fonts.body(11, weight: .bold, relativeTo: .caption2))
                 .tracking(0.88)
+                // One line always; shrinks a little on small posters instead of wrapping.
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
         }
         .foregroundStyle(Theme.Colors.posterTitle)
         .padding(.vertical, 5)

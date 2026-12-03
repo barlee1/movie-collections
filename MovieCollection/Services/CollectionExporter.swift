@@ -17,10 +17,13 @@ enum CollectionExporter {
         "My Rating", "Review", "Tags", "Director", "Cast", "Genres",
     ]
 
-    /// The shelf as CSV text, in A to Z order.
-    static func csv(for titles: [OwnedTitle]) -> String {
-        let rows = ShelfViewModel.sorted(titles, by: .aToZ).map { row(for: $0) }
-        return ([columns] + rows).map { $0.map(escape).joined(separator: ",") }.joined(separator: "\n") + "\n"
+    /// The shelf as CSV text, in A to Z order, with a column for each custom field.
+    static func csv(for titles: [OwnedTitle], customFields: [CustomField] = []) -> String {
+        let header = columns + customFields.map(\.name)
+        let rows = ShelfViewModel.sorted(titles, by: .aToZ).map { title in
+            row(for: title) + customFields.map { title.customValue(for: $0)?.csvText ?? "" }
+        }
+        return ([header] + rows).map { $0.map(escape).joined(separator: ",") }.joined(separator: "\n") + "\n"
     }
 
     /// One title's fields, in the same order as `columns`.
@@ -37,10 +40,10 @@ enum CollectionExporter {
     }
 
     /// Writes the CSV to a temporary file named for sharing, e.g. "Rewind Club Shelf 2026-10-27.csv".
-    static func exportFile(for titles: [OwnedTitle]) throws -> URL {
+    static func exportFile(for titles: [OwnedTitle], customFields: [CustomField] = []) throws -> URL {
         let url = FileManager.default.temporaryDirectory
             .appending(path: "Rewind Club Shelf \(dateText(.now)).csv")
-        try csv(for: titles).write(to: url, atomically: true, encoding: .utf8)
+        try csv(for: titles, customFields: customFields).write(to: url, atomically: true, encoding: .utf8)
         return url
     }
 

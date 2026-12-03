@@ -32,6 +32,14 @@ struct ShelfFilterSheet: View {
                     if !viewModel.tagOptions.isEmpty {
                         idChipGroup("Tags", options: viewModel.tagOptions.map { ($0.id, $0.name) }, selection: $viewModel.filters.tagIDs)
                     }
+                    ForEach(viewModel.customFieldOptions, id: \.field.id) { option in
+                        chipGroup(
+                            option.field.name, options: option.values, label: \.self,
+                            selection: Binding(
+                                get: { viewModel.filters.customValues[option.field.id] ?? [] },
+                                set: { viewModel.filters.customValues[option.field.id] = $0 }
+                            ))
+                    }
                     if viewModel.appModel.hasFamily {
                         notSeenByGroup
                     }

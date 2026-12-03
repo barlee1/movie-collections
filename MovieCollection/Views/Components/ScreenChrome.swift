@@ -55,6 +55,35 @@ struct BackButton: View {
     }
 }
 
+// MARK: - Wide layout
+
+extension EnvironmentValues {
+    /// True on iPad full screen or a large window: RootTabView shows the
+    /// sidebar, draws everything larger, and screens use their roomier layouts.
+    @Entry var usesWideLayout = false
+}
+
+extension DynamicTypeSize {
+    /// This size moved up a number of steps, stopping at the largest size.
+    func larger(by steps: Int) -> DynamicTypeSize {
+        let sizes = DynamicTypeSize.allCases
+        guard let index = sizes.firstIndex(of: self) else { return self }
+        return sizes[min(index + steps, sizes.count - 1)]
+    }
+}
+
+// MARK: - Readable width
+
+extension View {
+    /// Centers the content in a column no wider than `maxWidth`, so it doesn't
+    /// stretch across an iPad. Apply it to a scroll view's content (not the
+    /// scroll view), so scrolling still works from the margins.
+    func readableWidth(_ maxWidth: CGFloat = Theme.Layout.readableWidth) -> some View {
+        frame(maxWidth: maxWidth, alignment: .topLeading)
+            .frame(maxWidth: .infinity)
+    }
+}
+
 // MARK: - Screen background
 
 extension View {

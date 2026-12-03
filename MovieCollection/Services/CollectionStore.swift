@@ -22,12 +22,22 @@ final class CollectionStore {
 
     /// The versioned container every part of the app uses, so saved shelves
     /// upgrade through `RewindClubMigrationPlan` when the models change.
-    /// - Parameter inMemory: True for previews and tests, which need a throwaway store.
-    static func makeContainer(inMemory: Bool = false) throws -> ModelContainer {
-        try ModelContainer(
-            for: Schema(versionedSchema: SchemaV4.self),
+    /// - Parameters:
+    ///   - inMemory: True for previews and tests, which need a throwaway store.
+    ///   - url: A specific store file, for migration tests. Nil uses the app's usual store.
+    static func makeContainer(inMemory: Bool = false, url: URL? = nil) throws -> ModelContainer {
+        // The shelf stays on this phone. Without `.none`, SwiftData would try to
+        // sync it to iCloud because the app has CloudKit for Friends.
+        let configuration =
+            if let url {
+                ModelConfiguration(url: url, cloudKitDatabase: .none)
+            } else {
+                ModelConfiguration(isStoredInMemoryOnly: inMemory, cloudKitDatabase: .none)
+            }
+        return try ModelContainer(
+            for: Schema(versionedSchema: SchemaV5.self),
             migrationPlan: RewindClubMigrationPlan.self,
-            configurations: ModelConfiguration(isStoredInMemoryOnly: inMemory)
+            configurations: configuration
         )
     }
 
@@ -63,11 +73,15 @@ final class CollectionStore {
     func add(_ title: OwnedTitle) throws {
         context.insert(title)
         try settleLegacyFields(of: title)
+        // A movie already on a list (like "Want to buy") links to its new shelf copy.
+        try linkListEntries(to: title)
         try context.save()
     }
 
-    /// Removes a title (and its review) from the shelf and saves.
+    /// Removes a title (and its review) from the shelf and saves. It stays on
+    /// any lists as a plain movie.
     func delete(_ title: OwnedTitle) throws {
+        snapshotListEntries(of: title)
         context.delete(title)
         try context.save()
     }

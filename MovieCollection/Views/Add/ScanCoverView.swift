@@ -65,6 +65,7 @@ struct ScanCoverView: View {
             .padding(.horizontal, Theme.Spacing.page)
             .padding(.top, 16)
             .padding(.bottom, 24)
+            .readableWidth()
         }
         .themedScreen()
         .onChange(of: photoItem) {
@@ -153,7 +154,7 @@ struct ScanCoverView: View {
 
     private func matchRow(_ movie: Movie) -> some View {
         HStack(spacing: 12) {
-            PosterArt(title: movie.title, letter: movie.posterLetter)
+            PosterArt(title: movie.title, letter: movie.posterLetter, source: .of(movie))
                 .frame(width: 40, height: 56)
                 .clipShape(.rect(cornerRadius: Theme.Radius.sm))
             VStack(alignment: .leading, spacing: 2) {

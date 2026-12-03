@@ -151,6 +151,13 @@ final class SpreadsheetImportViewModel {
         }
         let tags = row.tagNames.compactMap { appModel.findOrCreateTag(named: $0) }
         if !tags.isEmpty { appModel.setTags(tags, on: title) }
+        // Columns named like a custom field fill it in, if the value fits the field's type.
+        for (header, cell) in row.otherCells {
+            guard let field = appModel.customFields.first(where: { $0.name.lowercased() == header.trimmed.lowercased() }),
+                let value = CustomValueDraft.parse(cell, as: field.kind, options: field.options)
+            else { continue }
+            appModel.setCustomValue(value, for: field, on: title)
+        }
     }
 
     /// Catalog matches bring their director, cast, and genres; the spreadsheet's
