@@ -39,10 +39,10 @@ enum CollectionExporter {
         return fields
     }
 
-    /// Writes the CSV to a temporary file named for sharing, e.g. "Rewind Club Shelf 2026-10-27.csv".
+    /// Writes the CSV to a temporary file named for sharing, e.g. "Movie Library Shelf 2026-10-27.csv".
     static func exportFile(for titles: [OwnedTitle], customFields: [CustomField] = []) throws -> URL {
         let url = FileManager.default.temporaryDirectory
-            .appending(path: "Rewind Club Shelf \(dateText(.now)).csv")
+            .appending(path: "Movie Library Shelf \(dateText(.now)).csv")
         try csv(for: titles, customFields: customFields).write(to: url, atomically: true, encoding: .utf8)
         return url
     }

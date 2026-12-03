@@ -9,7 +9,7 @@
 			<string>brownk1.MovieCollection.invite</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>rewindclub</string>
+				<string>movielibrary</string>
 			</array>
 		</dict>
 	</array>

@@ -1,4 +1,4 @@
-# Rewind Club on TV — Plan
+# Movie Library on TV — Plan
 
 **Status:** Plan only, December 2, 2026. Nothing here is built yet.
 **Related:** [ROADMAP.md](ROADMAP.md) (Milestone 14), [SPEC.md](SPEC.md), [DATA_DESIGN.md](DATA_DESIGN.md)
@@ -70,7 +70,7 @@ You never type a password on the TV. The TV shows a code, and the phone approves
 
 ### Apple TV
 
-1. **First launch on the TV:** "Open Rewind Club on your iPhone, then go to Settings › TV › Add a TV." The screen shows a **QR code** and a short code like **K7P-4QX**.
+1. **First launch on the TV:** "Open Movie Library on your iPhone, then go to Settings › TV › Add a TV." The screen shows a **QR code** and a short code like **K7P-4QX**.
 2. **On the phone:** **Settings › TV › Add a TV** opens the camera to scan the QR code, or you type the code.
 3. **What happens behind the scenes:**
    - **If the Apple TV uses the same Apple Account as your phone,** it can already read your private iCloud. The code just confirms it's yours, and you're done.
@@ -100,7 +100,7 @@ Designed for a remote and a TV across the room: big type, big targets, one thing
    - **Streaming or Digital:** "Opening Netflix…", then it opens the app (see section 6).
    - **DVD:** a full-screen card: **"Grab it from: Living room cabinet."** If it's loaned out: "Sam has it (due Nov 23)", with **Pick another**.
    - **Then, either way:** the watch is logged with **Undo** for 10 seconds, so a mistaken tap doesn't count.
-6. **Apple TV extras (later):** a Top Shelf row of "Tonight's picks", and Siri ("Pick a comedy in Rewind Club") through App Intents.
+6. **Apple TV extras (later):** a Top Shelf row of "Tonight's picks", and Siri ("Pick a comedy in Movie Library") through App Intents.
 
 ---
 

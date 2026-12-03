@@ -56,7 +56,7 @@ struct ContentView: View {
                 await social.syncDisplayName(name)
             }
         }
-        // Invite links like rewindclub://friend/kylee open that person on Friends.
+        // Invite links like movielibrary://friend/kylee open that person on Friends.
         .onOpenURL { url in
             guard let handle = SocialHandle.handle(fromInvite: url) else { return }
             social.pendingInviteHandle = handle

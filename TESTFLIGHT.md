@@ -1,4 +1,4 @@
-# Getting Rewind Club onto TestFlight
+# Getting Movie Library onto TestFlight
 
 Everything in the code is ready. These steps need your Apple account, so they're yours to do, roughly in this order.
 
@@ -41,7 +41,7 @@ When someone deletes their friends account, Apple asks the app to revoke its Sig
    ```
 4. **Deploy:** `supabase functions deploy revoke-apple-signin --no-verify-jwt`. The `--no-verify-jwt` is needed because the app has no Supabase login; the one-time Apple code is what authorizes each call.
 5. **Point the app at it:** set `AppInfo.appleRevocationURL` to `https://<project ref>.supabase.co/functions/v1/revoke-apple-signin`.
-6. **Try it:** on a device, delete a test friends account. After you confirm with Apple, Rewind Club should disappear from Settings › your name › Sign in with Apple.
+6. **Try it:** on a device, delete a test friends account. After you confirm with Apple, Movie Library should disappear from Settings › your name › Sign in with Apple.
 
 Until the URL is set, deleting still removes everything from iCloud and tells the person how to turn off Sign in with Apple by hand.
 
@@ -76,10 +76,10 @@ Any static host works if you'd rather not use GitHub; the pages are in `docs/`.
 1. Go to appstoreconnect.apple.com › Apps › **+** › New App.
 2. Fill in:
    - **Platform:** iOS
-   - **Name:** Rewind Club (it must be unique on the App Store; try a variation if it's taken)
+   - **Name:** Movie Library (it must be unique on the App Store; try a variation if it's taken)
    - **Primary language:** English (U.S.)
    - **Bundle ID:** `brownk1.MovieCollection`
-   - **SKU:** anything, for example `rewindclub-001`
+   - **SKU:** anything, for example `movielibrary-001`
 3. Under App Information, set the category to **Entertainment** and add the privacy policy URL.
 
 ## 5. Upload a build
@@ -104,11 +104,11 @@ TestFlight builds expire after 90 days.
 
 **Beta App Description**
 
-> Rewind Club keeps track of the movies and shows you own on disc, own digitally, or stream. Add titles by scanning a case, importing a spreadsheet or Letterboxd export, or typing them in. Check off what you've watched, rate and review it, and let Tonight pick something that fits the mood. Everything is saved on your phone.
+> Movie Library keeps track of the movies and shows you own on disc, own digitally, or stream. Add titles by scanning a case, importing a spreadsheet or Letterboxd export, or typing them in. Check off what you've watched, rate and review it, and let Tonight pick something that fits the mood. Everything is saved on your phone.
 
 **What to Test**
 
-> Thanks for trying Rewind Club! The app starts with an empty shelf, so please use it with your own movies.
+> Thanks for trying Movie Library! The app starts with an empty shelf, so please use it with your own movies.
 >
 > - Add a few titles each way: scan a DVD or Blu-ray case, type one in, or import a spreadsheet.
 > - Open a title and check off Watched and Reviewed, then rate it.

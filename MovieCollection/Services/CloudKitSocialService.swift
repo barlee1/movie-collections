@@ -268,7 +268,7 @@ nonisolated struct CloudKitSocialService: SocialService {
     /// so only people added as participants can ever open it.
     private func newShare() async throws -> CKShare {
         let share = CKShare(recordZoneID: myZoneID)
-        share[CKShare.SystemFieldKey.title] = "Rewind Club friends"
+        share[CKShare.SystemFieldKey.title] = "Movie Library friends"
         share.publicPermission = .none
         let result = try await privateDB.modifyRecords(saving: [share], deleting: [])
         guard let saved = try result.saveResults[share.recordID]?.get() as? CKShare else { return share }
@@ -386,7 +386,8 @@ nonisolated struct CloudKitSocialService: SocialService {
             date: date,
             rating: record["rating"] as? Double,
             text: record["text"] as? String,
-            format: (record["format"] as? String).flatMap(MediaFormat.init(rawValue:))
+            format: (record["format"] as? String).flatMap(MediaFormat.init(rawValue:)),
+            posterPath: record["posterPath"] as? String
         )
     }
 
@@ -400,6 +401,7 @@ nonisolated struct CloudKitSocialService: SocialService {
         record["rating"] = item.rating
         record["text"] = item.text
         record["format"] = item.format?.rawValue
+        record["posterPath"] = item.posterPath
     }
 }
 

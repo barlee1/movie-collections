@@ -10,17 +10,18 @@
 import Foundation
 
 nonisolated enum AppInfo {
-    /// Where PRIVACY.md is published. Set this once it's hosted (for example
-    /// on GitHub Pages); the About section hides the link until then.
     /// The app's name as shown on the Home Screen and in the iPad sidebar.
-    static let displayName = "Rewind Club"
+    static let displayName = "Movie Library"
 
-    static let privacyPolicyURL: URL? = nil
+    /// Where docs/privacy.md is published. GitHub Pages serves the whole
+    /// repository from main, so it's under /docs. Nil hides the link in About.
+    static let privacyPolicyURL = URL(string: "https://barlee1.github.io/movie-collections/docs/privacy.html")
 
-    /// Where "Send feedback" emails go. Set this to your beta feedback
-    /// address; the About section hides the link until then. TestFlight's
+    /// Where "Send feedback" emails and Friends reports go. For now it's the
+    /// developer's own address; swap in a dedicated one any time (it takes an
+    /// app update to reach people who already have the app). TestFlight's
     /// own screenshot feedback works either way.
-    static let feedbackEmail: String? = nil
+    static let feedbackEmail: String? = "kyleeb2255@gmail.com"
 
     /// A pre-addressed feedback email with the version filled in.
     static var feedbackURL: URL? {
@@ -28,7 +29,7 @@ nonisolated enum AppInfo {
         var components = URLComponents()
         components.scheme = "mailto"
         components.path = feedbackEmail
-        components.queryItems = [URLQueryItem(name: "subject", value: "Rewind Club feedback (\(versionText))")]
+        components.queryItems = [URLQueryItem(name: "subject", value: "Movie Library feedback (\(versionText))")]
         return components.url
     }
 

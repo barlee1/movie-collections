@@ -1,10 +1,10 @@
-# Rewind Club
+# Movie Library
 
 Keep track of the movies and shows you own or stream, what you've watched, and what you thought of them. Then let Tonight pick something that fits the mood.
 
 ## Support
 
-Rewind Club is in beta. If something isn't working or you have an idea:
+Movie Library is in beta. If something isn't working or you have an idea:
 
 - **In TestFlight:** take a screenshot in the app and tap **Share Beta Feedback**, or open TestFlight and tap **Send Beta Feedback**.
 - **In the app:** go to **Profile › About › Send feedback**.

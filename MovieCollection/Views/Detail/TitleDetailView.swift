@@ -27,6 +27,7 @@ struct TitleDetailView: View {
     /// A photo picked to use as the poster.
     @State private var posterPhoto: PhotosPickerItem?
     @State private var isPickingPosterPhoto = false
+    @State private var isTakingPosterPhoto = false
     /// How many watches show before "See all".
     private static let collapsedWatchCount = 3
 
@@ -185,9 +186,12 @@ struct TitleDetailView: View {
         }
     }
 
-    /// Change poster: pick a photo (like a special edition case), or go back to TMDB's poster or the letter.
+    /// Change poster: take or pick a photo (like a special edition case), or go back to TMDB's poster or the letter.
     private func posterMenu(for title: OwnedTitle) -> some View {
         Menu {
+            if CameraPicker.isAvailable {
+                Button("Take a photo", systemImage: "camera") { isTakingPosterPhoto = true }
+            }
             Button("Choose a photo", systemImage: "photo") { isPickingPosterPhoto = true }
             if title.customPoster != nil {
                 Button(
@@ -207,6 +211,15 @@ struct TitleDetailView: View {
         }
         .accessibilityLabel("Change poster")
         .photosPicker(isPresented: $isPickingPosterPhoto, selection: $posterPhoto, matching: .images)
+        .fullScreenCover(isPresented: $isTakingPosterPhoto) {
+            CameraPicker { data in
+                isTakingPosterPhoto = false
+                if let data, let prepared = PosterPhoto.prepared(from: data) {
+                    viewModel.appModel.setCustomPoster(prepared, on: title)
+                }
+            }
+            .ignoresSafeArea()
+        }
         .task(id: posterPhoto) {
             guard let posterPhoto, let data = try? await posterPhoto.loadTransferable(type: Data.self),
                 let prepared = PosterPhoto.prepared(from: data)
