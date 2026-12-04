@@ -30,15 +30,14 @@ struct ProfileAvatar: View {
     @ViewBuilder
     private var photo: some View {
         if let photoData, let image = UIImage(data: photoData) {
+            // Shown exactly as picked, with no filter.
             Image(uiImage: image)
                 .resizable()
                 .scaledToFill()
-                .washed()
         } else if let photoAssetName {
             Image(photoAssetName)
                 .resizable()
                 .scaledToFill()
-                .washed()
         } else {
             Text(UserProfile(name: name).initials)
                 .font(Theme.Fonts.heading(size * 0.38, relativeTo: .largeTitle))

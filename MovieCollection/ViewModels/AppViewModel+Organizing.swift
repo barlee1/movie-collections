@@ -15,8 +15,12 @@ extension AppViewModel {
     // MARK: - Watch history
 
     @discardableResult
-    func logWatch(of title: OwnedTitle, on date: Date = .now, note: String = "", viewers: [FamilyMember] = []) -> Bool {
-        perform("log that watch") { try store.logWatch(of: title, on: min(date, .now), note: note, viewers: viewers) }
+    func logWatch(
+        of title: OwnedTitle, on date: Date = .now, note: String = "", viewers: [FamilyMember] = [], includesYou: Bool = true
+    ) -> Bool {
+        perform("log that watch") {
+            try store.logWatch(of: title, on: min(date, .now), note: note, viewers: viewers, includesYou: includesYou)
+        }
     }
 
     /// Nil `viewers` keeps who was there as it is.

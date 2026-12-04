@@ -55,6 +55,9 @@ struct AddTitleView: View {
             .padding(.horizontal, Theme.Spacing.page)
             .padding(.top, 16)
             .padding(.bottom, 24)
+            // Tapping blank space leaves the field, which also hides the title suggestions.
+            .contentShape(.rect)
+            .onTapGesture { focusedField = nil }
             .readableWidth()
         }
         .scrollDismissesKeyboard(.interactively)
@@ -80,8 +83,9 @@ struct AddTitleView: View {
                 .submitLabel(.next)
                 .accessibilityIdentifier("addTitle.title")
 
-            // Catalog suggestions while typing.
-            if !viewModel.suggestions.isEmpty {
+            // Catalog suggestions while typing the title. Moving off the title
+            // field hides them, so a movie that isn't in the catalog can still be typed in.
+            if focusedField == .title, !viewModel.suggestions.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(viewModel.suggestions) { movie in
                         Button {

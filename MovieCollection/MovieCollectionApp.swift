@@ -42,7 +42,9 @@ struct MovieCollectionApp: App {
             remoteCatalog: isUITesting ? nil : TMDBClient.fromBundle(),
             settings: settings,
             // UI tests never schedule real notifications.
-            loanReminders: isUITesting ? NoLoanReminders() : SystemLoanReminders()
+            loanReminders: isUITesting ? NoLoanReminders() : SystemLoanReminders(),
+            // UI tests stay offline, so barcodes aren't looked up.
+            barcodeLookup: isUITesting ? nil : UPCItemDBClient()
         )
         if startsWithSampleShelf {
             appModel.setProfile(.sample)

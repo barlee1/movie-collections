@@ -392,7 +392,7 @@ final class SocialViewModel {
             }
         }
         if sharing.watchActivity {
-            let watches = titles.flatMap { title in title.watches.map { (title, $0) } }
+            let watches = titles.flatMap { title in title.yourWatches.map { (title, $0) } }
                 .sorted { $0.1.date > $1.1.date }
                 .prefix(sharedWatchLimit)
             for (title, watch) in watches {

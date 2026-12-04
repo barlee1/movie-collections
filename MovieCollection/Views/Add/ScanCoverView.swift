@@ -2,15 +2,16 @@
 //  ScanCoverView.swift
 //  MovieCollection
 //
-//  Purpose: Add a movie by reading its case. Point the camera at the front of a
-//  DVD or Blu-ray (live text recognition), or choose a photo; the title is read
-//  on the phone with Vision and matched against the catalog. Picking a match
-//  opens the add form, already filled in.
+//  Purpose: Add a movie from its case. Point the camera at the barcode on the
+//  back of a DVD or Blu-ray (or the title on the front), or choose a photo.
+//  Barcodes are looked up online; cover text is read on the phone with
+//  Vision. Picking a match opens the add form, already filled in.
 //  Used in: RootTabView (Route.scanCover), opened from the Add tab.
 //
 
 import PhotosUI
 import SwiftUI
+import Vision
 import VisionKit
 
 struct ScanCoverView: View {
@@ -34,8 +35,8 @@ struct ScanCoverView: View {
             VStack(alignment: .leading, spacing: 18) {
                 BackButton()
                 ScreenHeader(
-                    title: "Scan a cover",
-                    subtitle: "Point your camera at the front of a case, or choose a photo. The title is read on your phone and never leaves it.",
+                    title: "Scan a case",
+                    subtitle: "Point your camera at the barcode on the back of a DVD or Blu-ray. No barcode? Show it the title on the front instead.",
                     titleSize: 34
                 )
 
@@ -51,6 +52,8 @@ struct ScanCoverView: View {
                         .frame(maxWidth: .infinity)
                         .accessibilityLabel("The cover being read")
                 }
+
+                barcodeStatus
 
                 if viewModel.isReading {
                     HStack(spacing: 10) {
@@ -85,11 +88,14 @@ struct ScanCoverView: View {
     @ViewBuilder
     private var camera: some View {
         if canScanLive {
-            LiveCoverScanner(onText: viewModel.updateLiveText)
-                .frame(height: 280)
+            LiveCoverScanner(onText: viewModel.updateLiveText, onBarcode: viewModel.updateBarcode)
+                // Portrait, shaped like a DVD case, so a whole case fits in the frame.
+                .aspectRatio(Self.caseAspectRatio, contentMode: .fit)
+                .frame(maxWidth: Self.cameraMaxWidth)
                 .clipShape(.rect(cornerRadius: Theme.Radius.poster))
+                .frame(maxWidth: .infinity)
                 .overlay(alignment: .bottom) {
-                    Text("Hold the title inside the frame")
+                    Text("Fit the barcode or title inside the frame")
                         .font(Theme.Fonts.body(13, weight: .semibold, relativeTo: .footnote))
                         .foregroundStyle(Theme.Colors.posterTitle)
                         .padding(.horizontal, 12)
@@ -104,13 +110,17 @@ struct ScanCoverView: View {
                     .font(.system(size: 22, weight: .semibold))
                     .foregroundStyle(Theme.Colors.textMuted)
                     .accessibilityHidden(true)
-                Text("Live scanning needs a camera, so it isn't available here. Choose a photo or try the sample cover.")
+                Text("Live scanning needs a camera, so it isn't available here. Choose a photo of the case instead.")
                     .font(Theme.Fonts.body(14, relativeTo: .subheadline))
                     .foregroundStyle(Theme.Colors.textMuted)
             }
             .cardStyle(padding: 16, bordered: true)
         }
     }
+
+    /// A DVD case is about 135 × 190 mm.
+    static let caseAspectRatio: CGFloat = 0.71
+    static let cameraMaxWidth: CGFloat = 340
 
     private var sourceButtons: some View {
         HStack(spacing: 10) {
@@ -119,10 +129,35 @@ struct ScanCoverView: View {
             }
             .buttonStyle(.pill(.primary, typeface: .body, fontSize: 15, height: 46))
 
-            Button("Try a sample") {
-                Task { await readSampleCover() }
+            // Only for UI tests, which have no camera.
+            if AppInfo.isUITesting {
+                Button("Try a sample") {
+                    Task { await readSampleCover() }
+                }
+                .buttonStyle(.pill(.secondary, typeface: .body, fontSize: 15, height: 46))
             }
-            .buttonStyle(.pill(.secondary, typeface: .body, fontSize: 15, height: 46))
+        }
+    }
+
+    /// "Found: Inception (Blu-ray)" or "Looking up barcode…" while a barcode is handled.
+    @ViewBuilder
+    private var barcodeStatus: some View {
+        switch viewModel.barcodeStatus {
+        case .none:
+            EmptyView()
+        case .lookingUp:
+            HStack(spacing: 10) {
+                ProgressView().tint(Theme.Colors.action)
+                Text("Looking up the barcode…").font(Theme.Fonts.body(15))
+            }
+        case .found(_, let productName):
+            Label("Barcode: \(productName)", systemImage: "barcode.viewfinder")
+                .font(Theme.Fonts.body(14, relativeTo: .subheadline))
+                .foregroundStyle(Theme.Colors.textMuted)
+        case .notFound:
+            Label("We couldn't find that barcode. Try the title on the front, or type it in.", systemImage: "barcode")
+                .font(Theme.Fonts.body(14, relativeTo: .subheadline))
+                .foregroundStyle(Theme.Colors.textMuted)
         }
     }
 
@@ -223,13 +258,14 @@ struct ScanCoverView: View {
 
 // MARK: - Live camera scanner
 
-/// VisionKit's live text scanner, reporting the text it sees in reading order.
+/// VisionKit's live scanner, reporting barcodes and the text it sees in reading order.
 private struct LiveCoverScanner: UIViewControllerRepresentable {
     let onText: ([String]) -> Void
+    let onBarcode: (String) -> Void
 
     func makeUIViewController(context: Context) -> DataScannerViewController {
         let scanner = DataScannerViewController(
-            recognizedDataTypes: [.text()],
+            recognizedDataTypes: [.barcode(symbologies: [.ean13, .ean8, .upce]), .text()],
             qualityLevel: .balanced,
             recognizesMultipleItems: true,
             isHighlightingEnabled: true
@@ -240,6 +276,7 @@ private struct LiveCoverScanner: UIViewControllerRepresentable {
 
     func updateUIViewController(_ scanner: DataScannerViewController, context: Context) {
         context.coordinator.onText = onText
+        context.coordinator.onBarcode = onBarcode
         if !scanner.isScanning {
             try? scanner.startScanning()
         }
@@ -249,16 +286,23 @@ private struct LiveCoverScanner: UIViewControllerRepresentable {
         scanner.stopScanning()
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator(onText: onText) }
+    func makeCoordinator() -> Coordinator { Coordinator(onText: onText, onBarcode: onBarcode) }
 
     final class Coordinator: NSObject, DataScannerViewControllerDelegate {
         var onText: ([String]) -> Void
+        var onBarcode: (String) -> Void
 
-        init(onText: @escaping ([String]) -> Void) {
+        init(onText: @escaping ([String]) -> Void, onBarcode: @escaping (String) -> Void) {
             self.onText = onText
+            self.onBarcode = onBarcode
         }
 
         private func report(_ items: [RecognizedItem]) {
+            for item in items {
+                if case .barcode(let barcode) = item, let payload = barcode.payloadStringValue {
+                    onBarcode(payload)
+                }
+            }
             onText(
                 items.compactMap { item in
                     if case .text(let text) = item { return text.transcript }

@@ -200,8 +200,8 @@ struct SchemaTests {
     @Test("The store uses the newest schema version, with every older one in the migration plan")
     func versionedStore() throws {
         #expect(SchemaV1.versionIdentifier == Schema.Version(1, 0, 0))
-        #expect(SchemaV5.versionIdentifier == Schema.Version(5, 0, 0))
-        #expect(RewindClubMigrationPlan.schemas.count == 5)
+        #expect(SchemaV6.versionIdentifier == Schema.Version(6, 0, 0))
+        #expect(RewindClubMigrationPlan.schemas.count == 6)
         let container = try CollectionStore.makeContainer(inMemory: true)
         let entityNames = Set(container.schema.entities.map(\.name))
         #expect(entityNames == [

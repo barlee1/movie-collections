@@ -1,6 +1,6 @@
 # Movie Library Privacy Policy
 
-_Last updated: December 2, 2026_
+_Last updated: December 4, 2026_
 
 Movie Library helps you keep track of the movies and shows you own or stream, and what you thought of them. This policy explains what the app does with your information.
 
@@ -10,6 +10,7 @@ Movie Library helps you keep track of the movies and shows you own or stream, an
 - **Friends is optional.** If you set it up, your name, @handle, and what you choose to share are stored in Apple's iCloud so your friends can see them. Family information is never shared.
 - There are no ads, analytics, or tracking.
 - When you search for a movie, the search text is sent to The Movie Database (TMDB) to find matches.
+- When you scan a case's barcode, only the barcode number is sent to UPCitemdb to find the product name.
 
 ## Information stored on your device
 
@@ -53,9 +54,13 @@ To find movie details, the app sends what you type, or the text read from a movi
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
 
+## Barcode lookup (UPCitemdb)
+
+When you scan the barcode on a DVD or Blu-ray case, the app sends only the barcode number (for example 883929106991) to [UPCitemdb](https://www.upcitemdb.com) to find the product's name, like "Inception (Blu-ray)". UPCitemdb receives that number and your device's IP address, like any web request. It doesn't receive your name, photo, shelf, or reviews. The product name is then matched to a movie through TMDB, as above. UPCitemdb's handling of requests is covered by the [UPCitemdb privacy policy](https://www.upcitemdb.com/privacy).
+
 ## Camera and photos
 
-- **Camera:** used only to read the title on a movie case. The text is recognized on your device, and no images are saved or uploaded.
+- **Camera:** used to read the barcode or title on a movie case, and to take a profile photo or poster photo if you choose. Barcodes and text are recognized on your device; scanning never saves or uploads an image.
 - **Photos:** used only when you pick a profile photo or a picture of a case. The app reads only the photo you choose.
 
 ## Files you import

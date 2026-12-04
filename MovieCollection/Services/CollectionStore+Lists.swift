@@ -24,8 +24,8 @@ extension CollectionStore {
     func addStarterLists() throws {
         let existing = Set(try allLists().map { $0.name.lowercased() })
         var order = (try allLists().map(\.sortOrder).max() ?? -1) + 1
-        for (index, starter) in MovieList.starters.enumerated() where !existing.contains(starter.name.lowercased()) {
-            context.insert(MovieList(name: starter.name, emoji: starter.emoji, colorIndex: index * 3, sortOrder: order))
+        for (index, starter) in MovieList.starters.enumerated() where !existing.contains(starter.lowercased()) {
+            context.insert(MovieList(name: starter, colorIndex: index * 3, sortOrder: order))
             order += 1
         }
         try context.save()

@@ -74,15 +74,20 @@ struct ListDetailView: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
+        // The list's default top margin pushed everything too far down.
+        .contentMargins(.top, 4, for: .scrollContent)
         .frame(maxWidth: usesWideLayout ? Theme.Layout.wideWidth : Theme.Layout.readableWidth)
         .frame(maxWidth: .infinity)
+        // Back and options sit in a bar of their own, outside the list: buttons
+        // inside a list row don't each get their own taps.
+        .safeAreaInset(edge: .top, spacing: 0) { topBar }
         .themedScreen()
         .sheet(isPresented: $isAddingMovies) {
             AddMoviesToListSheet(list: list)
         }
         .sheet(isPresented: $isEditingList) {
-            ListEditorSheet(list: list) { name, emoji, colorIndex in
-                appModel.updateList(list, name: name, emoji: emoji, colorIndex: colorIndex)
+            ListEditorSheet(list: list) { name, colorIndex in
+                appModel.updateList(list, name: name, emoji: nil, colorIndex: colorIndex)
             }
         }
         .sheet(item: $openEntry) { entry in
@@ -101,30 +106,51 @@ struct ListDetailView: View {
         }
     }
 
+    private var topBar: some View {
+        HStack {
+            BackButton()
+            Spacer()
+            Menu {
+                Picker("Sort", selection: $sort) {
+                    ForEach(Sort.allCases) { Text($0.rawValue).tag($0) }
+                }
+                Divider()
+                Button("Edit list", systemImage: "pencil") { isEditingList = true }
+                Button("Delete list", systemImage: "trash", role: .destructive) { isConfirmingDelete = true }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .font(.system(size: 22))
+                    .foregroundStyle(Theme.Colors.text)
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Sort and list options")
+        }
+        .padding(.horizontal, Theme.Spacing.page)
+        .frame(maxWidth: usesWideLayout ? Theme.Layout.wideWidth : Theme.Layout.readableWidth)
+        .frame(maxWidth: .infinity)
+        .background(Theme.Colors.background)
+    }
+
     private var header: some View {
         Section {
             VStack(alignment: .leading, spacing: 14) {
-                HStack {
-                    BackButton()
-                    Spacer()
-                    Menu {
-                        Picker("Sort", selection: $sort) {
-                            ForEach(Sort.allCases) { Text($0.rawValue).tag($0) }
-                        }
-                        Divider()
-                        Button("Edit list", systemImage: "pencil") { isEditingList = true }
-                        Button("Delete list", systemImage: "trash", role: .destructive) { isConfirmingDelete = true }
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                            .font(.system(size: 22))
-                            .frame(width: 44, height: 44)
+                // The list's color and its newest posters, so each list is recognizable.
+                let colors = TagPalette.colors(list.colorIndex)
+                HStack(alignment: .center, spacing: 16) {
+                    ListCollage(list: list, width: 84)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(list.displayName)
+                            .font(Theme.Fonts.heading(28, relativeTo: .largeTitle))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityAddTraits(.isHeader)
+                        Text("\(list.entries.count) \(list.entries.count == 1 ? "movie" : "movies")")
+                            .font(Theme.Fonts.body(16, relativeTo: .subheadline))
                     }
-                    .accessibilityLabel("Sort and list options")
+                    .foregroundStyle(colors.text)
+                    Spacer(minLength: 0)
                 }
-                ScreenHeader(
-                    title: list.displayName,
-                    subtitle: "\(list.entries.count) \(list.entries.count == 1 ? "movie" : "movies")",
-                    titleSize: 32)
+                .padding(14)
+                .background(colors.fill, in: .rect(cornerRadius: Theme.Radius.card))
                 Button {
                     isAddingMovies = true
                 } label: {

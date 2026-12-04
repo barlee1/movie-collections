@@ -2,11 +2,12 @@
 //  TitleDetailView.swift
 //  MovieCollection
 //
-//  Purpose: One title's detail screen: poster, format, quick actions (Loan out
-//  or Mark returned, Watch trailer), a "Your progress" box (watched, watch
-//  history, review), a Family box, where a disc is, tags, film info, and for
-//  Streaming titles "Own it instead", plus Edit (a full-screen form). From
-//  Tonight it also shows "Tonight's pick" and "Pick another".
+//  Purpose: One title's detail screen: the format at the top, poster, quick
+//  actions (Loan out or Mark returned, Add to list, Watch trailer), one box
+//  for everyone's watches and stars (you first, then each family member),
+//  location, tags, "Own it instead" for Streaming titles, the overview, and
+//  the details, plus Edit (a full-screen form). From Tonight it also shows
+//  "Tonight's pick" and "Pick another".
 //  Used in: RootTabView (Route.titleDetail).
 //
 
@@ -64,7 +65,9 @@ struct TitleDetailView: View {
         .sheet(isPresented: $viewModel.isShowingWatchSheet) {
             if let title = viewModel.title {
                 let watch = viewModel.editingWatch
-                WatchSheet(titleName: title.title, watch: watch, family: viewModel.appModel.familyMembers) { date, note, viewers in
+                WatchSheet(
+                    titleName: title.title, watch: watch, family: viewModel.appModel.familyMembers, member: viewModel.loggingFor
+                ) { date, note, viewers in
                     viewModel.saveWatch(date: date, note: note, viewers: viewers)
                 } onDelete: {
                     if let watch { viewModel.deleteWatch(watch) }
@@ -96,16 +99,46 @@ struct TitleDetailView: View {
     // MARK: - Header
 
     private var header: some View {
-        HStack(spacing: 10) {
-            BackButton()
-            Spacer()
-            if viewModel.fromTonight {
-                TagView(text: "Tonight's pick", style: .main)
+        // One row when it fits; otherwise the tags move under Back and Edit.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                BackButton()
+                Spacer(minLength: 8)
+                headerTags
+                editButton
             }
-            if viewModel.title != nil {
-                Button("Edit") { viewModel.startEditing() }
-                    .buttonStyle(.pill(.secondary, fontSize: 15, height: 40, fullWidth: false))
+            VStack(spacing: 10) {
+                HStack {
+                    BackButton()
+                    Spacer()
+                    editButton
+                }
+                HStack(spacing: 8) { headerTags }
+                    .frame(maxWidth: .infinity)
             }
+        }
+    }
+
+    /// How you have it ("DVD", "Streaming · Netflix"), and "Tonight's pick" from Tonight.
+    @ViewBuilder
+    private var headerTags: some View {
+        if let title = viewModel.title {
+            TagView(text: viewModel.formatText, style: title.format.tagStyle, systemImage: title.format.systemImage)
+                .fixedSize()
+                .accessibilityLabel("Format: \(viewModel.formatText)")
+        }
+        if viewModel.fromTonight {
+            TagView(text: "Tonight's pick", style: .main)
+                .fixedSize()
+        }
+    }
+
+    @ViewBuilder
+    private var editButton: some View {
+        if viewModel.title != nil {
+            Button("Edit") { viewModel.startEditing() }
+                .buttonStyle(.pill(.secondary, fontSize: 15, height: 40, fullWidth: false))
+                .fixedSize()
         }
     }
 
@@ -115,27 +148,36 @@ struct TitleDetailView: View {
     private var isTwoColumn: Bool { horizontalSizeClass == .regular }
 
     /// The iPhone's single column centers the poster as a hero. In two columns,
-    /// the poster, genres, and format line up with the info rows on the left.
+    /// the poster, genres, and actions line up on the left.
     private var overviewAlignment: Alignment { isTwoColumn ? .leading : .center }
 
     @ViewBuilder
     private func content(for title: OwnedTitle) -> some View {
         if isTwoColumn {
             HStack(alignment: .top, spacing: usesWideLayout ? 56 : 40) {
-                VStack(alignment: .leading, spacing: 18) { overview(for: title) }
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
-                VStack(alignment: .leading, spacing: 18) { activity(for: title) }
+                VStack(alignment: .leading, spacing: 20) {
+                    hero(for: title)
+                    place(for: title)
+                    tags(for: title)
+                    about(for: title)
+                }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                VStack(alignment: .leading, spacing: 20) { activity(for: title) }
                     .frame(maxWidth: .infinity, alignment: .topLeading)
             }
         } else {
-            overview(for: title)
-            activity(for: title)
+            hero(for: title)
+            people(for: title)
+            place(for: title)
+            tags(for: title)
+            ownItAndPickAnother(for: title)
+            about(for: title)
         }
     }
 
-    /// The poster, format, film info, where a disc is, tags, and links.
+    /// The poster, genres and runtime, and the quick actions.
     @ViewBuilder
-    private func overview(for title: OwnedTitle) -> some View {
+    private func hero(for title: OwnedTitle) -> some View {
         PosterArt(title: title.title, letter: title.posterLetter, letterHeight: 0.45, source: .of(title, width: .detail))
             // iPad gets a poster sized for the bigger screen.
             .frame(width: usesWideLayout ? 300 : 190, height: usesWideLayout ? 450 : 285)
@@ -146,50 +188,19 @@ struct TitleDetailView: View {
 
         if let genreAndRuntime = viewModel.genreAndRuntime {
             Text(genreAndRuntime)
-                .font(Theme.Fonts.body(15, relativeTo: .subheadline))
+                .font(Theme.Fonts.body(16, relativeTo: .subheadline))
                 .foregroundStyle(Theme.Colors.textMuted)
                 .multilineTextAlignment(isTwoColumn ? .leading : .center)
                 .frame(maxWidth: .infinity, alignment: overviewAlignment)
         }
 
-        location(for: title)
         actions(for: title)
-
-        // On iPhone, your progress and the family come right after the actions.
-        if !isTwoColumn {
-            progress(for: title)
-            family(for: title)
-        }
-
-        place(for: title)
-        tags(for: title)
-
-        VStack(alignment: .leading, spacing: 4) {
-            ForEach(viewModel.infoRows) { row in
-                Text("\(Text("\(row.label):").font(Theme.Fonts.body(16, weight: .bold))) \(row.value)")
-                    .font(Theme.Fonts.body(16))
-                    .lineSpacing(2)
-            }
-            // The user's own custom fields that have a value, like "Region: A".
-            ForEach(viewModel.appModel.customFieldRows(for: title), id: \.name) { row in
-                Text("\(Text("\(row.name):").font(Theme.Fonts.body(16, weight: .bold))) \(row.value)")
-                    .font(Theme.Fonts.body(16))
-                    .lineSpacing(2)
-            }
-            if let url = title.imdbURL {
-                Link("IMDb Link", destination: url)
-                    .font(Theme.Fonts.body(16, weight: .bold))
-                    .foregroundStyle(Theme.Colors.link)
-                    .underline()
-                    .padding(.top, 4)
-            }
-        }
     }
 
     /// Change poster: take or pick a photo (like a special edition case), or go back to TMDB's poster or the letter.
     private func posterMenu(for title: OwnedTitle) -> some View {
         Menu {
-            if CameraPicker.isAvailable {
+            if SystemImagePicker.isCameraAvailable {
                 Button("Take a photo", systemImage: "camera") { isTakingPosterPhoto = true }
             }
             Button("Choose a photo", systemImage: "photo") { isPickingPosterPhoto = true }
@@ -212,7 +223,7 @@ struct TitleDetailView: View {
         .accessibilityLabel("Change poster")
         .photosPicker(isPresented: $isPickingPosterPhoto, selection: $posterPhoto, matching: .images)
         .fullScreenCover(isPresented: $isTakingPosterPhoto) {
-            CameraPicker { data in
+            SystemImagePicker(source: .camera) { data in
                 isTakingPosterPhoto = false
                 if let data, let prepared = PosterPhoto.prepared(from: data) {
                     viewModel.appModel.setCustomPoster(prepared, on: title)
@@ -229,44 +240,51 @@ struct TitleDetailView: View {
         }
     }
 
-    /// Quick actions: Loan out (or Mark returned) for discs, and Watch trailer.
+    /// Loan out (or Mark returned) and Add to list side by side, with Watch trailer centered below.
     private func actions(for title: OwnedTitle) -> some View {
-        FlowLayout(spacing: 10) {
-            if title.format.isPhysical {
-                if title.isLoanedOut {
-                    Button {
-                        viewModel.markReturned()
-                    } label: {
-                        Label("Mark returned", systemImage: "arrow.uturn.backward")
+        VStack(alignment: isTwoColumn ? .leading : .center, spacing: 10) {
+            HStack(spacing: 10) {
+                if title.format.isPhysical {
+                    if title.isLoanedOut {
+                        Button {
+                            viewModel.markReturned()
+                        } label: {
+                            Label("Mark returned", systemImage: "arrow.uturn.backward")
+                        }
+                        .buttonStyle(.pill(.primary, typeface: .body, fontSize: 15, height: 42, fullWidth: false))
+                    } else {
+                        Button {
+                            viewModel.startMoving(loaning: true)
+                        } label: {
+                            Label("Loan out", systemImage: "person.badge.plus")
+                        }
+                        .buttonStyle(.pill(.primary, typeface: .body, fontSize: 15, height: 42, fullWidth: false))
+                        .accessibilityHint("Choose who's borrowing it")
                     }
-                    .buttonStyle(.pill(.primary, typeface: .body, fontSize: 15, height: 42, fullWidth: false))
-                } else {
-                    Button {
-                        viewModel.startMoving(loaning: true)
-                    } label: {
-                        Label("Loan out", systemImage: "person.badge.plus")
-                    }
-                    .buttonStyle(.pill(.primary, typeface: .body, fontSize: 15, height: 42, fullWidth: false))
-                    .accessibilityHint("Choose who's borrowing it")
                 }
+                // Shows the lists it's already on, e.g. "Want to watch, Watched".
+                AddToListMenu(item: .title(title)) {
+                    PillMenuLabel(
+                        text: viewModel.listNames ?? "Add to list",
+                        systemImage: viewModel.listNames == nil ? "list.bullet.rectangle" : "checkmark"
+                    )
+                    .lineLimit(1)
+                }
+                .accessibilityLabel(viewModel.listNames.map { "On lists: \($0)" } ?? "Add to list")
+                .accessibilityIdentifier("detail.addToList")
             }
-            AddToListMenu(item: .title(title)) {
-                PillMenuLabel(text: "Add to list", systemImage: "list.bullet.rectangle")
-            }
-            .accessibilityLabel("Add to list")
             if let trailerURL = title.trailerURL {
                 Link(destination: trailerURL) {
                     Label("Watch trailer", systemImage: "play.rectangle.fill")
                 }
-                .buttonStyle(.pill(title.format.isPhysical ? .secondary : .primary, typeface: .body, fontSize: 15, height: 42, fullWidth: false))
+                .buttonStyle(.pill(.secondary, typeface: .body, fontSize: 15, height: 42, fullWidth: false))
                 .accessibilityHint("Opens YouTube")
             }
         }
         .frame(maxWidth: .infinity, alignment: overviewAlignment)
     }
 
-    /// Your progress, the family, "Own it instead", and Tonight's "Pick another".
-    /// On iPad it opens with the title as a large heading.
+    /// iPad's right column: the title as a heading, the people box, "Own it instead", and Pick another.
     @ViewBuilder
     private func activity(for title: OwnedTitle) -> some View {
         if usesWideLayout {
@@ -283,11 +301,12 @@ struct TitleDetailView: View {
             }
             .padding(.bottom, 6)
         }
-        if isTwoColumn {
-            progress(for: title)
-            family(for: title)
-        }
+        people(for: title)
+        ownItAndPickAnother(for: title)
+    }
 
+    @ViewBuilder
+    private func ownItAndPickAnother(for title: OwnedTitle) -> some View {
         if viewModel.showsOwnItInstead {
             OwnItInsteadCard(title: title, state: viewModel.ownItState) {
                 viewModel.startEditing()
@@ -305,181 +324,177 @@ struct TitleDetailView: View {
         }
     }
 
-    private func location(for title: OwnedTitle) -> some View {
-        VStack(alignment: isTwoColumn ? .leading : .center, spacing: 6) {
-            FlowLayout(spacing: 6) {
-                Text("Format:")
-                    .font(Theme.Fonts.body(16, weight: .bold))
-                TagView(text: title.format.locationLabel, style: title.format.tagStyle, systemImage: title.format.systemImage)
-                if let service = title.service {
-                    TagView(text: service.rawValue, style: .neutral)
-                }
-            }
-            Text(viewModel.locationNote)
-                .font(Theme.Fonts.body(13, relativeTo: .footnote))
-                .foregroundStyle(Theme.Colors.textMuted)
-                .multilineTextAlignment(isTwoColumn ? .leading : .center)
-        }
-        .frame(maxWidth: .infinity, alignment: overviewAlignment)
-    }
+    // MARK: - People
 
-    /// Watched and Reviewed check-offs that save right away, the watch history,
-    /// and the inline star rating once reviewed, grouped in one box.
-    private func progress(for title: OwnedTitle) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SectionLabel(text: "Your progress", size: 12)
-
-            Toggle("Watched", isOn: Binding(get: { viewModel.isWatched }, set: viewModel.setWatched))
-                .toggleStyle(.checkRow(detail: viewModel.watchedLabel))
-                .confirmationDialog(
-                    "Remove all \(title.watchCount) watches of \(title.title)?",
-                    isPresented: $viewModel.isConfirmingWatchClear,
-                    titleVisibility: .visible
-                ) {
-                    Button("Remove watch history", role: .destructive) { viewModel.confirmWatchClear() }
-                } message: {
-                    Text("To remove just one watch, tap it in the watch history.")
-                }
-
-            watchHistory(for: title)
-
-            Toggle("Reviewed", isOn: Binding(get: { viewModel.isReviewed }, set: viewModel.setReviewed))
-                .toggleStyle(.checkRow(detail: viewModel.isReviewed ? "Tap the stars to change your rating" : "Not reviewed yet"))
-                .confirmationDialog(
-                    "Remove your review of \(title.title)?",
-                    isPresented: $viewModel.isConfirmingReviewRemoval,
-                    titleVisibility: .visible
-                ) {
-                    Button("Remove review", role: .destructive) { viewModel.confirmReviewRemoval() }
-                } message: {
-                    Text("What you wrote will be deleted.")
-                }
-
-            if let review = title.review {
-                VStack(alignment: .leading, spacing: 10) {
-                    HalfStarPicker(rating: Binding(get: { viewModel.rating }, set: viewModel.setRating), size: 30)
-                        .accessibilityIdentifier("detail.rating")
-                    if !review.text.isEmpty {
-                        Text(review.text)
-                            .font(Theme.Fonts.body(14, relativeTo: .subheadline))
-                            .lineSpacing(2)
-                            .lineLimit(3)
-                    }
-                    FlowLayout(spacing: 16) {
-                        Button(review.text.isEmpty ? "Add a note" : "Edit note") {
-                            viewModel.isWritingNote = true
-                        }
-                        Button("See all reviews") {
-                            router.push(.reviews(highlighting: title.persistentModelID))
-                        }
-                    }
-                    .font(Theme.Fonts.body(14, weight: .semibold))
-                    .foregroundStyle(Theme.Colors.link)
-                }
-                .padding(.horizontal, 4)
-                .transition(.opacity.combined(with: .move(edge: .top)))
-            }
-        }
-        .animation(.snappy(duration: 0.25), value: title.isReviewed)
-        .cardStyle(background: Theme.Colors.surface, bordered: true)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Your progress")
-    }
-
-    // MARK: - Family
-
-    /// One row per family member: a seen check, their last watch, and their
-    /// own stars. Hidden until the user adds someone in Settings › Family.
-    @ViewBuilder
-    private func family(for title: OwnedTitle) -> some View {
-        if let summary = viewModel.familySummary {
-            VStack(alignment: .leading, spacing: 10) {
-                SectionLabel(text: "Family", size: 12)
+    /// One box for everyone: the user first, then each family member, each
+    /// with a watched check, their stars, and "Log another watch" once watched.
+    private func people(for title: OwnedTitle) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if let summary = viewModel.familySummary {
                 Text(summary)
                     .font(Theme.Fonts.body(14, weight: .semibold, relativeTo: .subheadline))
                     .foregroundStyle(Theme.Colors.textMuted)
                     .accessibilityIdentifier("detail.familySummary")
+            }
 
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(viewModel.familyRows) { row in
-                        familyRow(row)
+            yourRow(for: title)
+
+            ForEach(viewModel.familyRows) { row in
+                Divider()
+                personRow(
+                    avatar: FamilyAvatar(member: row.member, size: Self.avatarSize),
+                    name: row.member.name,
+                    detail: row.detail,
+                    isChecked: row.hasSeen,
+                    onToggle: { viewModel.setSeen(!row.hasSeen, by: row.member) },
+                    rating: Binding(get: { row.rating ?? 0 }, set: { viewModel.setFamilyRating($0, by: row.member) }),
+                    hasRating: row.rating != nil,
+                    onClearRating: { viewModel.setFamilyRating(nil, by: row.member) },
+                    onLogAnother: { viewModel.startLoggingWatch(for: row.member) }
+                )
+            }
+        }
+        .cardStyle(background: Theme.Colors.surface, bordered: true)
+        .animation(.snappy(duration: 0.25), value: title.isReviewed)
+        .confirmationDialog(
+            "Remove all \(title.watchCount) of your watches of \(title.title)?",
+            isPresented: $viewModel.isConfirmingWatchClear,
+            titleVisibility: .visible
+        ) {
+            Button("Remove watch history", role: .destructive) { viewModel.confirmWatchClear() }
+        } message: {
+            Text("To remove just one watch, tap it in your watch history.")
+        }
+        .confirmationDialog(
+            "Remove your review of \(title.title)?",
+            isPresented: $viewModel.isConfirmingReviewRemoval,
+            titleVisibility: .visible
+        ) {
+            Button("Remove review", role: .destructive) { viewModel.confirmReviewRemoval() }
+        } message: {
+            Text("What you wrote will be deleted.")
+        }
+        .confirmationDialog(
+            "Mark \(viewModel.confirmingUnseen?.name ?? "them") as not seen?",
+            isPresented: Binding(
+                get: { viewModel.confirmingUnseen != nil },
+                set: { if !$0 { viewModel.confirmingUnseen = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Not seen", role: .destructive) { viewModel.confirmUnseen() }
+        } message: {
+            Text(viewModel.unseenMessage)
+        }
+    }
+
+    private static let avatarSize: CGFloat = 36
+
+    /// The user's row, with their watch history and review note underneath.
+    @ViewBuilder
+    private func yourRow(for title: OwnedTitle) -> some View {
+        let profile = viewModel.appModel.profile ?? .guest
+        personRow(
+            avatar: ProfileAvatar(name: viewModel.yourName, photoData: profile.photoData, photoAssetName: profile.photoAssetName, size: Self.avatarSize - 4),
+            name: viewModel.yourName,
+            detail: viewModel.watchedLabel,
+            isChecked: viewModel.isWatched,
+            onToggle: { viewModel.setWatched(!viewModel.isWatched) },
+            rating: Binding(get: { viewModel.rating }, set: viewModel.setRating),
+            hasRating: viewModel.isReviewed,
+            onClearRating: { viewModel.setReviewed(false) },
+            onLogAnother: { viewModel.startLoggingWatch() },
+            identifierPrefix: "detail"
+        )
+        watchHistory(for: title)
+        if let review = title.review {
+            VStack(alignment: .leading, spacing: 8) {
+                if !review.text.isEmpty {
+                    Text(review.text)
+                        .font(Theme.Fonts.body(15, relativeTo: .subheadline))
+                        .lineSpacing(3)
+                        .lineLimit(3)
+                }
+                FlowLayout(spacing: 16) {
+                    Button(review.text.isEmpty ? "Add a note" : "Edit note") {
+                        viewModel.isWritingNote = true
+                    }
+                    Button("See all reviews") {
+                        router.push(.reviews(highlighting: title.persistentModelID))
                     }
                 }
+                .font(Theme.Fonts.body(15, weight: .semibold))
+                .foregroundStyle(Theme.Colors.link)
             }
-            // Its own box in sage green, set apart from your own progress.
-            .cardStyle(background: Theme.Colors.tintSecondary)
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel("Family")
-            .confirmationDialog(
-                "Mark \(viewModel.confirmingUnseen?.name ?? "them") as not seen?",
-                isPresented: Binding(
-                    get: { viewModel.confirmingUnseen != nil },
-                    set: { if !$0 { viewModel.confirmingUnseen = nil } }
-                ),
-                titleVisibility: .visible
-            ) {
-                Button("Not seen", role: .destructive) { viewModel.confirmUnseen() }
-            } message: {
-                Text(viewModel.unseenMessage)
+            .padding(.leading, Self.avatarSize + 10)
+            .transition(.opacity.combined(with: .move(edge: .top)))
+        }
+    }
+
+    /// Avatar and name, a watched check, and stars, with "Log another watch" under
+    /// the avatar once they've watched it.
+    private func personRow(
+        avatar: some View, name: String, detail: String, isChecked: Bool, onToggle: @escaping () -> Void,
+        rating: Binding<Double>, hasRating: Bool, onClearRating: @escaping () -> Void,
+        onLogAnother: @escaping () -> Void, identifierPrefix: String? = nil
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .center, spacing: 10) {
+                avatar
+                    .frame(width: Self.avatarSize, height: Self.avatarSize)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name)
+                        .font(Theme.Fonts.body(16, weight: .semibold))
+                    Text(detail)
+                        .font(Theme.Fonts.body(13, relativeTo: .footnote))
+                        .foregroundStyle(Theme.Colors.textMuted)
+                }
+                .accessibilityElement(children: .combine)
+                Spacer(minLength: 4)
+                Button(action: onToggle) {
+                    Image(systemName: isChecked ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 26, weight: .semibold))
+                        .foregroundStyle(isChecked ? Theme.Colors.action : Theme.Colors.textMuted)
+                        .frame(width: 44, height: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Watched")
+                .accessibilityValue(isChecked ? "Yes" : "No")
+                .accessibilityHint("\(name)")
+                .accessibilityAddTraits(.isToggle)
+                .accessibilityIdentifier(identifierPrefix.map { "\($0).watched" } ?? "family.watched.\(name)")
+                // Their own stars. Rating it also counts as watching it.
+                HalfStarPicker(rating: rating, size: 18, spacing: 3, accessibilityName: "\(name)'s rating")
+                    .accessibilityIdentifier(identifierPrefix.map { "\($0).rating" } ?? "family.rating.\(name)")
+                    .contextMenu {
+                        if hasRating {
+                            Button("Clear \(name)'s rating", systemImage: "xmark", action: onClearRating)
+                        }
+                    }
+            }
+            if isChecked {
+                Button(action: onLogAnother) {
+                    Label("Log another watch", systemImage: "plus.circle")
+                }
+                .font(Theme.Fonts.body(14, weight: .semibold))
+                .foregroundStyle(Theme.Colors.link)
+                .padding(.leading, Self.avatarSize + 10)
+                .frame(minHeight: 32)
+                .accessibilityLabel("Log another watch for \(name)")
             }
         }
     }
 
-    private func familyRow(_ row: TitleDetailViewModel.FamilyRow) -> some View {
-        HStack(alignment: .center, spacing: 10) {
-            Button {
-                viewModel.setSeen(!row.hasSeen, by: row.member)
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: row.hasSeen ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundStyle(row.hasSeen ? Theme.Colors.action : Theme.Colors.textMuted)
-                    FamilyAvatar(member: row.member, size: 30)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(row.member.name)
-                            .font(Theme.Fonts.body(15, weight: .semibold))
-                        Text(row.detail)
-                            .font(Theme.Fonts.body(12, relativeTo: .caption))
-                            .foregroundStyle(Theme.Colors.textMuted)
-                    }
-                }
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(row.member.name), \(row.detail)")
-            .accessibilityValue(row.hasSeen ? "Seen" : "Not seen")
-            .accessibilityHint(row.hasSeen ? "Marks as not seen" : "Marks as seen")
-            .accessibilityAddTraits(.isToggle)
+    // MARK: - Watch history, tags, and location
 
-            Spacer(minLength: 4)
-
-            // Their own stars. Rating it also marks it seen.
-            HalfStarPicker(
-                rating: Binding(get: { row.rating ?? 0 }, set: { viewModel.setFamilyRating($0, by: row.member) }),
-                size: 17,
-                spacing: 3,
-                accessibilityName: "\(row.member.name)'s rating"
-            )
-            .contextMenu {
-                if row.rating != nil {
-                    Button("Clear \(row.member.name)'s rating", systemImage: "xmark") {
-                        viewModel.setFamilyRating(nil, by: row.member)
-                    }
-                }
-            }
-        }
-        .frame(minHeight: 48)
-        .padding(.horizontal, 4)
-    }
-
-    // MARK: - Watch history, tags, and place
-
-    /// "3rd watch · Oct 21, 2026" rows, newest first. Tap one to edit or delete it.
+    /// The user's watches: "3rd watch · Oct 21, 2026" rows, newest first. Tap
+    /// one to edit or delete it. The newest few show until "See all".
     @ViewBuilder
     private func watchHistory(for title: OwnedTitle) -> some View {
-        if title.isWatched {
-            let rows = viewModel.watchRows
+        let rows = viewModel.watchRows
+        if !rows.isEmpty {
             let visibleRows = showsAllWatches ? rows : Array(rows.prefix(Self.collapsedWatchCount))
             VStack(alignment: .leading, spacing: 2) {
                 ForEach(visibleRows) { row in
@@ -526,16 +541,8 @@ struct TitleDetailView: View {
                     .frame(minHeight: 36)
                 }
             }
-            .padding(.horizontal, 4)
+            .padding(.leading, Self.avatarSize + 10)
         }
-        Button {
-            viewModel.startLoggingWatch()
-        } label: {
-            Label(title.isWatched ? "Log another watch" : "Log a watch with a date", systemImage: "plus.circle")
-        }
-        .font(Theme.Fonts.body(14, weight: .semibold))
-        .foregroundStyle(Theme.Colors.link)
-        .padding(.horizontal, 4)
     }
 
     /// The title's tags, with a button to change them.
@@ -552,12 +559,12 @@ struct TitleDetailView: View {
         }
     }
 
-    /// Where a disc physically is, with Move and (when loaned) Mark returned.
+    /// Where a disc physically is. It's changed in Edit, or with Loan out / Mark returned.
     @ViewBuilder
     private func place(for title: OwnedTitle) -> some View {
         if let place = TitleDetailViewModel.placeText(for: title) {
             FlowLayout(spacing: 8) {
-                Text("Where it is:")
+                Text("Location:")
                     .font(Theme.Fonts.body(16, weight: .bold))
                 TagView(
                     text: place, style: title.isLoanedOut ? .outline : .neutral,
@@ -565,11 +572,62 @@ struct TitleDetailView: View {
                 if let due = TitleDetailViewModel.dueText(for: title) {
                     TagView(text: due, style: title.isLoanOverdue ? .main : .neutral, systemImage: "bell")
                 }
-                Button("Move") { viewModel.startMoving() }
-                    .buttonStyle(.pill(.secondary, typeface: .body, fontSize: 14, height: 32, fullWidth: false))
-                    .accessibilityLabel("Move this disc")
             }
+            .accessibilityElement(children: .combine)
         }
+    }
+
+    // MARK: - Overview and details
+
+    /// The synopsis, then the movie's details in a readable two-column list.
+    private func about(for title: OwnedTitle) -> some View {
+        VStack(alignment: .leading, spacing: 24) {
+            if !title.overview.trimmed.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Overview")
+                        .font(Theme.Fonts.heading(21, relativeTo: .title3))
+                        .accessibilityAddTraits(.isHeader)
+                    Text(title.overview)
+                        .font(Theme.Fonts.body(17, relativeTo: .body))
+                        .lineSpacing(5)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Details")
+                    .font(Theme.Fonts.heading(21, relativeTo: .title3))
+                    .accessibilityAddTraits(.isHeader)
+                let rows =
+                    viewModel.infoRows.map { ($0.label, $0.value) }
+                    + viewModel.appModel.customFieldRows(for: title).map { ($0.name, $0.value) }
+                Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: 12) {
+                    ForEach(rows, id: \.0) { label, value in
+                        GridRow {
+                            Text(label)
+                                .font(Theme.Fonts.body(16, weight: .bold))
+                                .gridColumnAlignment(.leading)
+                            Text(value)
+                                .font(Theme.Fonts.body(17, relativeTo: .body))
+                                .lineSpacing(3)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(label): \(value)")
+                    }
+                }
+                if let url = title.imdbURL {
+                    Link(destination: url) {
+                        Label("See it on IMDb", systemImage: "arrow.up.right.square")
+                    }
+                    .font(Theme.Fonts.body(16, weight: .bold))
+                    .foregroundStyle(Theme.Colors.link)
+                    .frame(minHeight: 44)
+                }
+            }
+            .cardStyle(bordered: true)
+        }
+        .foregroundStyle(Theme.Colors.text)
     }
 
     // MARK: - Actions

@@ -40,8 +40,8 @@ struct AddToListMenu<Label: View>: View {
             label
         }
         .sheet(isPresented: $isMakingList) {
-            ListEditorSheet(list: nil) { name, emoji, colorIndex in
-                if let list = appModel.addList(named: name, emoji: emoji, colorIndex: colorIndex) {
+            ListEditorSheet(list: nil) { name, colorIndex in
+                if let list = appModel.addList(named: name, emoji: nil, colorIndex: colorIndex) {
                     toggle(list, entry: nil)
                 }
             }
@@ -90,22 +90,18 @@ struct PillMenuLabel: View {
 /// Make a new list, or rename and recolor one.
 struct ListEditorSheet: View {
     let list: MovieList?
-    let onSave: (String, String?, Int) -> Void
+    /// Gets the name and color index.
+    let onSave: (String, Int) -> Void
 
     @State private var name: String
-    @State private var emoji: String
     @State private var colorIndex: Int
     @Environment(\.dismiss) private var dismiss
     @FocusState private var isNameFocused: Bool
 
-    /// Emoji to pick from. Typing any emoji works too.
-    static let emojiChoices = ["🍿", "✅", "🛒", "🎄", "🎃", "❤️", "👶", "⭐️", "🎬", "📺"]
-
-    init(list: MovieList?, onSave: @escaping (String, String?, Int) -> Void) {
+    init(list: MovieList?, onSave: @escaping (String, Int) -> Void) {
         self.list = list
         self.onSave = onSave
         _name = State(initialValue: list?.name ?? "")
-        _emoji = State(initialValue: list?.emoji ?? "")
         _colorIndex = State(initialValue: list?.colorIndex ?? 0)
     }
 
@@ -118,14 +114,6 @@ struct ListEditorSheet: View {
                         .focused($isNameFocused)
                         .submitLabel(.done)
                         .accessibilityIdentifier("list.name")
-
-                    SectionLabel(text: "Emoji", size: 12)
-                    FlowLayout(spacing: 8) {
-                        ChipButton(label: "None", isOn: emoji.isEmpty, size: .small) { emoji = "" }
-                        ForEach(Self.emojiChoices, id: \.self) { choice in
-                            ChipButton(label: choice, isOn: emoji == choice, size: .small) { emoji = choice }
-                        }
-                    }
 
                     SectionLabel(text: "Color", size: 12)
                     FlowLayout(spacing: 10) {
@@ -163,7 +151,7 @@ struct ListEditorSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        onSave(name, emoji.isEmpty ? nil : emoji, colorIndex)
+                        onSave(name, colorIndex)
                         dismiss()
                     }
                     .disabled(name.trimmed.isEmpty)
@@ -176,33 +164,53 @@ struct ListEditorSheet: View {
     }
 }
 
-/// The first few posters on a list, overlapping, for the Lists tab.
-struct ListPosterStrip: View {
+/// The 4 most recently added posters in a 2 × 2 collage, the shape of one
+/// movie poster, on the list's color. Empty spots show the color.
+struct ListCollage: View {
     let list: MovieList
-    var count = 4
+    var width: CGFloat = 60
+
+    private var recent: [ListEntry] {
+        Array(list.entries.sorted { $0.dateAdded > $1.dateAdded }.prefix(4))
+    }
 
     var body: some View {
-        let entries = Array(list.sortedEntries.prefix(count))
-        HStack(spacing: -14) {
-            if entries.isEmpty {
-                RoundedRectangle(cornerRadius: Theme.Radius.sm)
-                    .fill(TagPalette.colors(list.colorIndex).fill)
-                    .frame(width: 44, height: 62)
-                    .overlay {
-                        Text(list.emoji ?? "")
-                            .font(.system(size: 20))
+        let colors = TagPalette.colors(list.colorIndex)
+        let gap: CGFloat = 2
+        let tileWidth = (width - gap) / 2
+        let tileHeight = tileWidth * 1.5
+        let entries = recent
+        Grid(horizontalSpacing: gap, verticalSpacing: gap) {
+            ForEach(0..<2, id: \.self) { row in
+                GridRow {
+                    ForEach(0..<2, id: \.self) { column in
+                        let index = row * 2 + column
+                        Group {
+                            if index < entries.count {
+                                let entry = entries[index]
+                                PosterArt(
+                                    title: entry.displayTitle, letter: TitleDisplay.posterLetter(for: entry.displayTitle),
+                                    source: .of(entry))
+                            } else {
+                                colors.fill
+                            }
+                        }
+                        .frame(width: tileWidth, height: tileHeight)
                     }
-            }
-            ForEach(entries) { entry in
-                PosterArt(
-                    title: entry.displayTitle, letter: TitleDisplay.posterLetter(for: entry.displayTitle), source: .of(entry)
-                )
-                .frame(width: 44, height: 62)
-                .clipShape(.rect(cornerRadius: Theme.Radius.sm))
-                .overlay {
-                    RoundedRectangle(cornerRadius: Theme.Radius.sm).strokeBorder(Theme.Colors.background, lineWidth: 2)
                 }
             }
+        }
+        .overlay {
+            if entries.isEmpty {
+                Image(systemName: "list.bullet.rectangle")
+                    .font(.system(size: width * 0.3, weight: .semibold))
+                    .foregroundStyle(colors.text)
+            }
+        }
+        .background(colors.fill)
+        .clipShape(.rect(cornerRadius: Theme.Radius.sm))
+        .overlay {
+            RoundedRectangle(cornerRadius: Theme.Radius.sm).strokeBorder(colors.text.opacity(0.25))
         }
         .accessibilityHidden(true)
     }

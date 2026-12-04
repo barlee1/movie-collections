@@ -19,7 +19,6 @@ struct SignInView: View {
     var showsBackButton = false
 
     @State private var viewModel: SignInViewModel
-    @State private var pickedPhoto: PhotosPickerItem?
     @FocusState private var isNameFocused: Bool
 
     init(appModel: AppViewModel, reason: String? = nil, showsBackButton: Bool = false) {
@@ -64,15 +63,6 @@ struct SignInView: View {
         }
         .animation(.snappy, value: viewModel.step)
         .themedScreen()
-        .onChange(of: pickedPhoto) { _, item in
-            guard let item else { return }
-            Task {
-                if let data = try? await item.loadTransferable(type: Data.self) {
-                    viewModel.setPhoto(from: data)
-                }
-                pickedPhoto = nil
-            }
-        }
         .alert(
             "Couldn't use that photo",
             isPresented: Binding(
@@ -124,10 +114,9 @@ struct SignInView: View {
             HStack(spacing: 18) {
                 ProfileAvatar(name: viewModel.name, photoData: viewModel.photoData, size: 84)
                 VStack(alignment: .leading, spacing: 8) {
-                    PhotosPicker(selection: $pickedPhoto, matching: .images) {
-                        Text(viewModel.photoData == nil ? "Add a photo" : "Change photo")
+                    ProfilePhotoButton(hasPhoto: viewModel.photoData != nil) { prepared in
+                        viewModel.setPhoto(from: prepared)
                     }
-                    .buttonStyle(.pill(.secondary, fontSize: 15, height: 38, fullWidth: false))
                     if viewModel.photoData != nil {
                         Button("Remove photo", role: .destructive) { viewModel.removePhoto() }
                             .font(Theme.Fonts.body(14, relativeTo: .subheadline))

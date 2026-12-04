@@ -62,6 +62,8 @@ final class AppViewModel {
     @ObservationIgnored private let settings: UserDefaults
     /// Due-back notifications for loaned discs, kept in sync with the shelf.
     @ObservationIgnored let loanReminders: any LoanReminderScheduling
+    /// Turns case barcodes into product names. Nil turns barcode lookups off (UI tests).
+    @ObservationIgnored let barcodeLookup: (any BarcodeLookingUp)?
     /// How the Shelf is ordered, remembered between launches.
     var shelfSortOrder: ShelfSortOrder {
         didSet { settings.set(shelfSortOrder.rawValue, forKey: Self.shelfSortKey) }
@@ -106,9 +108,11 @@ final class AppViewModel {
         catalogService: MovieCatalogService = MovieCatalogService(),
         remoteCatalog: (any RemoteMovieCatalog)? = nil,
         settings: UserDefaults = .standard,
-        loanReminders: any LoanReminderScheduling = NoLoanReminders()
+        loanReminders: any LoanReminderScheduling = NoLoanReminders(),
+        barcodeLookup: (any BarcodeLookingUp)? = nil
     ) {
         self.loanReminders = loanReminders
+        self.barcodeLookup = barcodeLookup
         self.store = store
         self.catalogService = catalogService
         self.remoteCatalog = remoteCatalog

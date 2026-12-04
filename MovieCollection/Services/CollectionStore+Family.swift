@@ -61,10 +61,11 @@ extension CollectionStore {
     }
 
     /// Deletes a member, their ratings, and their place in past watches.
-    /// The watches themselves stay.
+    /// The user's watches stay; ones nobody else was at go too.
     func deleteFamilyMember(_ member: FamilyMember) throws {
         for watch in member.watches {
             watch.viewers.removeAll { $0.id == member.id }
+            if !watch.includesYou, watch.viewers.isEmpty { deleteOrphan(watch) }
         }
         context.delete(member)
         try context.save()
@@ -88,9 +89,16 @@ extension CollectionStore {
             }
             for watch in title.watches(seenBy: member) {
                 watch.viewers.removeAll { $0.id == member.id }
+                if !watch.includesYou, watch.viewers.isEmpty { deleteOrphan(watch) }
             }
         }
         try context.save()
+    }
+
+    /// A family-only watch with nobody left at it.
+    private func deleteOrphan(_ watch: WatchEvent) {
+        watch.ownedTitle?.watches.removeAll { $0 === watch }
+        context.delete(watch)
     }
 
     /// Sets or clears a member's stars. Rating a title also counts as seeing it.

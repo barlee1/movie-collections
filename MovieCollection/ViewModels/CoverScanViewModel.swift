@@ -2,10 +2,11 @@
 //  CoverScanViewModel.swift
 //  MovieCollection
 //
-//  Purpose: Reads the title off a DVD or Blu-ray case (live from the camera, or
-//  from a photo) and suggests the matching catalog movies, searching TMDB
-//  when the bundled catalog has no match. Text recognition itself runs on
-//  the phone with Apple's Vision framework; only the read text is searched.
+//  Purpose: Finds the movie for a DVD or Blu-ray case, live from the camera or
+//  from a photo. The barcode on the back comes first: its number is looked up
+//  on UPCitemdb, and the product name is matched to the catalog and TMDB.
+//  Without a barcode, the title is read off the front with Apple's Vision
+//  framework on the phone, and only the read text is searched.
 //  Used in: ScanCoverView.
 //
 
@@ -24,6 +25,24 @@ final class CoverScanViewModel {
     private(set) var hasScanned = false
     var errorMessage: String?
 
+    /// Where a barcode lookup stands.
+    enum BarcodeStatus: Equatable {
+        case none
+        case lookingUp(String)
+        /// The product name the barcode belongs to, e.g. "Inception (Blu-ray)".
+        case found(code: String, productName: String)
+        case notFound(String)
+    }
+
+    private(set) var barcodeStatus: BarcodeStatus = .none
+    /// Barcodes already looked up this visit, so the camera doesn't repeat them.
+    @ObservationIgnored private var lookedUpBarcodes: Set<String> = []
+    /// True while barcode matches are showing, so live text doesn't replace them.
+    private var hasBarcodeMatches: Bool {
+        if case .found = barcodeStatus { return !matches.isEmpty }
+        return false
+    }
+
     private let appModel: AppViewModel
 
     init(appModel: AppViewModel) {
@@ -35,7 +54,7 @@ final class CoverScanViewModel {
 
     /// Text arriving continuously from the live camera scanner.
     func updateLiveText(_ lines: [String]) {
-        guard lines != recognizedLines else { return }
+        guard !hasBarcodeMatches, lines != recognizedLines else { return }
         recognizedLines = lines
         hasScanned = !lines.isEmpty
         // Keep the last good matches while the camera briefly loses the text.
@@ -56,10 +75,63 @@ final class CoverScanViewModel {
         }
     }
 
-    /// Reads a photo of a cover (any image format Vision understands).
+    /// A barcode seen by the live camera. Each one is looked up once.
+    func updateBarcode(_ payload: String) {
+        guard let code = BarcodeTitle.retailCode(payload), !lookedUpBarcodes.contains(code) else { return }
+        lookedUpBarcodes.insert(code)
+        onlineSearch?.cancel()
+        Task { await lookUp(barcode: code) }
+    }
+
+    /// Looks up a barcode and shows the movies its product name matches.
+    func lookUp(barcode code: String) async {
+        guard let lookup = appModel.barcodeLookup else { return }
+        barcodeStatus = .lookingUp(code)
+        hasScanned = true
+        do {
+            let names = try await lookup.productNames(for: code)
+            guard let first = names.first else {
+                barcodeStatus = .notFound(code)
+                return
+            }
+            let found = await movies(forProductNames: names)
+            barcodeStatus = .found(code: code, productName: first)
+            if !found.isEmpty { matches = found }
+        } catch {
+            barcodeStatus = .notFound(code)
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    /// Catalog and TMDB movies for product names like "Inception (Blu-ray)".
+    private func movies(forProductNames names: [String]) async -> [Movie] {
+        var seen: Set<String> = []
+        var candidates: [Movie] = []
+        for name in names.prefix(2) {
+            let title = BarcodeTitle.clean(name)
+            guard title.count >= 2, seen.insert(title.lowercased()).inserted else { continue }
+            for movie in await appModel.searchMovies(title, limit: 8) where !candidates.contains(where: { $0.id == movie.id }) {
+                candidates.append(movie)
+            }
+        }
+        let titles = Array(seen)
+        let ranked = CoverMatcher.rankMovies(for: titles, in: candidates)
+        return ranked.isEmpty ? Array(candidates.prefix(3)) : ranked
+    }
+
+    /// Reads a photo of a case (any image format Vision understands): the
+    /// barcode if there is one, otherwise the cover text.
     func read(imageData: Data) async {
         isReading = true
         defer { isReading = false }
+        if appModel.barcodeLookup != nil,
+            let payload = try? await CoverTextReader.barcode(in: imageData),
+            let code = BarcodeTitle.retailCode(payload)
+        {
+            lookedUpBarcodes.insert(code)
+            await lookUp(barcode: code)
+            if !matches.isEmpty { return }
+        }
         do {
             let lines = try await CoverTextReader.lines(in: imageData)
             recognizedLines = lines
@@ -99,6 +171,8 @@ final class CoverScanViewModel {
         recognizedLines = []
         matches = []
         hasScanned = false
+        barcodeStatus = .none
+        lookedUpBarcodes = []
     }
 }
 
@@ -113,5 +187,14 @@ nonisolated enum CoverTextReader {
         request.usesLanguageCorrection = true
         let observations = try await request.perform(on: imageData)
         return observations.map(\.transcript).filter { !$0.trimmed.isEmpty }
+    }
+
+    /// The first retail barcode (UPC or EAN) in an image, if there is one.
+    @concurrent
+    static func barcode(in imageData: Data) async throws -> String? {
+        var request = DetectBarcodesRequest()
+        request.symbologies = [.ean13, .ean8, .upce]
+        let observations = try await request.perform(on: imageData)
+        return observations.compactMap(\.payloadString).first
     }
 }
