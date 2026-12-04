@@ -7,13 +7,13 @@
 //  and hand-entered titles work the same way as catalog ones. Holds the
 //  title's watch history, where a disc physically is, and its tags.
 //  Used in: CollectionStore, shelf, detail, edit sheet, Tonight, profile.
-//  Part of SchemaV5 (see SchemaVersions.swift); the app uses the OwnedTitle typealias.
+//  Part of SchemaV6 (see SchemaVersions.swift); the app uses the OwnedTitle typealias.
 //
 
 import Foundation
 import SwiftData
 
-extension SchemaV5 {
+extension SchemaV6 {
     @Model
     final class OwnedTitle {
         /// The catalog Movie this came from, or nil if entered by hand.
@@ -157,13 +157,16 @@ extension SchemaV5 {
 
         // MARK: Watch history
 
-        /// Watches, newest first.
-        var sortedWatches: [WatchEvent] { watches.sorted { $0.date > $1.date } }
+        /// The user's own watches (not ones only family members were at).
+        var yourWatches: [WatchEvent] { watches.filter(\.includesYou) }
 
-        /// The most recent watch, or nil if it's never been watched.
-        var lastWatched: Date? { watches.map(\.date).max() ?? legacyLastWatched }
+        /// The user's watches, newest first.
+        var sortedWatches: [WatchEvent] { yourWatches.sorted { $0.date > $1.date } }
 
-        var watchCount: Int { max(watches.count, legacyLastWatched == nil ? 0 : 1) }
+        /// The user's most recent watch, or nil if they've never watched it.
+        var lastWatched: Date? { yourWatches.map(\.date).max() ?? legacyLastWatched }
+
+        var watchCount: Int { max(yourWatches.count, legacyLastWatched == nil ? 0 : 1) }
         var isWatched: Bool { watchCount > 0 }
 
         // MARK: Location

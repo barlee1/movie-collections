@@ -9,36 +9,37 @@
 //  Used in: CollectionStore.makeContainer.
 //
 //  Adding a version later:
-//  1. Freeze the current models: copy them into a SchemaV5.swift frozen copy
-//     (like SchemaV1.swift through SchemaV4.swift), stored properties only.
-//  2. Make the changes in a new SchemaV6 and point the typealiases at it.
-//  3. Add SchemaV6 to `RewindClubMigrationPlan.schemas` and a stage to `stages`.
+//  1. Freeze the current models: copy them into a SchemaV6.swift frozen copy
+//     (like SchemaV1.swift through SchemaV5.swift), stored properties only.
+//  2. Make the changes in a new SchemaV7 and point the typealiases at it.
+//  3. Add SchemaV7 to `RewindClubMigrationPlan.schemas` and a stage to `stages`.
 //
 
 import Foundation
 import SwiftData
 
 /// The newest saved-data models. Update these when a new schema version is added.
-typealias OwnedTitle = SchemaV5.OwnedTitle
-typealias Review = SchemaV5.Review
-typealias WatchEvent = SchemaV5.WatchEvent
-typealias StorageLocation = SchemaV5.StorageLocation
-typealias Tag = SchemaV5.Tag
-typealias FamilyMember = SchemaV5.FamilyMember
-typealias FamilyRating = SchemaV5.FamilyRating
-typealias MovieList = SchemaV5.MovieList
-typealias ListEntry = SchemaV5.ListEntry
-typealias CustomField = SchemaV5.CustomField
-typealias CustomFieldValue = SchemaV5.CustomFieldValue
+typealias OwnedTitle = SchemaV6.OwnedTitle
+typealias Review = SchemaV6.Review
+typealias WatchEvent = SchemaV6.WatchEvent
+typealias StorageLocation = SchemaV6.StorageLocation
+typealias Tag = SchemaV6.Tag
+typealias FamilyMember = SchemaV6.FamilyMember
+typealias FamilyRating = SchemaV6.FamilyRating
+typealias MovieList = SchemaV6.MovieList
+typealias ListEntry = SchemaV6.ListEntry
+typealias CustomField = SchemaV6.CustomField
+typealias CustomFieldValue = SchemaV6.CustomFieldValue
 
-/// Version 5 adds posters (`OwnedTitle.posterPath` and `customPoster`), the
-/// user's lists (`MovieList`, `ListEntry`), and custom fields (`CustomField`,
-/// `CustomFieldValue`). Version 4 added return dates for loaned discs.
+/// Version 6 adds `WatchEvent.includesYou`, so family members can have watches
+/// the user wasn't at. Version 5 added posters (`OwnedTitle.posterPath` and
+/// `customPoster`), the user's lists (`MovieList`, `ListEntry`), and custom
+/// fields (`CustomField`, `CustomFieldValue`).
 /// The models live in OwnedTitle.swift, Review.swift, WatchEvent.swift,
 /// StorageLocation.swift, Tag.swift, FamilyMember.swift, MovieList.swift,
 /// and CustomField.swift.
-nonisolated enum SchemaV5: VersionedSchema {
-    static let versionIdentifier = Schema.Version(5, 0, 0)
+nonisolated enum SchemaV6: VersionedSchema {
+    static let versionIdentifier = Schema.Version(6, 0, 0)
 
     static var models: [any PersistentModel.Type] {
         [
@@ -52,7 +53,7 @@ nonisolated enum SchemaV5: VersionedSchema {
 /// How to upgrade saved data between schema versions, oldest first.
 nonisolated enum RewindClubMigrationPlan: SchemaMigrationPlan {
     static var schemas: [any VersionedSchema.Type] {
-        [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self, SchemaV5.self]
+        [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self, SchemaV5.self, SchemaV6.self]
     }
 
     /// Version 1 to 2 only adds tables and optional fields, and renames
@@ -69,6 +70,8 @@ nonisolated enum RewindClubMigrationPlan: SchemaMigrationPlan {
             // Version 4 to 5 adds optional poster fields and new tables only.
             // The starter lists are made at launch (`CollectionStore.addStarterLists`).
             .lightweight(fromVersion: SchemaV4.self, toVersion: SchemaV5.self),
+            // Version 5 to 6 adds one Bool with a default, so every older watch stays the user's.
+            .lightweight(fromVersion: SchemaV5.self, toVersion: SchemaV6.self),
         ]
     }
 }

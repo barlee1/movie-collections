@@ -17,7 +17,7 @@ Built with SwiftUI and SwiftData, following MVVM. Your shelf is stored on the de
 - Tap a poster to zoom straight into the title's details.
 
 **Adding titles**
-- **Scan a cover:** point the camera at a case, or pick a photo. The text is read on the device with Vision and matched to the catalog.
+- **Scan a case:** scan the barcode on the back (looked up on UPCitemdb), or the title on the front (read on the device with Vision), or pick a photo. Either way it's matched to the catalog.
 - **Import a spreadsheet:** bring in a whole collection from CSV.
 - **Import from Letterboxd:** ratings, reviews, and every diary watch for films you already own.
 - **Type it in:** a full form that autofills from the catalog, or takes anything entered by hand.

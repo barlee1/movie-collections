@@ -271,7 +271,7 @@ final class LetterboxdImportViewModel {
 
             // Diary rows give every watch; ratings and watched files only a date.
             let dates = entry.watchDates.isEmpty ? (entry.watchedDate.map { [$0] } ?? []) : entry.watchDates
-            for date in dates where !title.watches.contains(where: { Calendar.current.isDate($0.date, inSameDayAs: date) }) {
+            for date in dates where !title.yourWatches.contains(where: { Calendar.current.isDate($0.date, inSameDayAs: date) }) {
                 // Without diary rows, only fill in a date for a title never logged.
                 if entry.watchDates.isEmpty, title.isWatched, date <= (title.lastWatched ?? .distantPast) { continue }
                 appModel.logWatch(of: title, on: date)

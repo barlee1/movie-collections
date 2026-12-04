@@ -103,8 +103,11 @@ struct SpreadsheetImportView: View {
             }
             .buttonStyle(.pill(.primary, typeface: .body, fontSize: 16))
 
-            Button("Try the sample spreadsheet", action: viewModel.loadSample)
-                .buttonStyle(.pill(.secondary, typeface: .body, fontSize: 15, height: 46))
+            // Only for UI tests, which can't pick a file.
+            if AppInfo.isUITesting {
+                Button("Try the sample spreadsheet", action: viewModel.loadSample)
+                    .buttonStyle(.pill(.secondary, typeface: .body, fontSize: 15, height: 46))
+            }
         }
     }
 

@@ -2,6 +2,8 @@
 
 Everything in the code is ready. These steps need your Apple account, so they're yours to do, roughly in this order.
 
+**Already done (Dec 2026):** developer account and team, TMDB key, feedback email, and the privacy policy at `https://barlee1.github.io/movie-collections/docs/privacy.html`. Merge the latest pull request to `main` so the live policy includes the barcode lookup line. Next up: section 4 (create the app), section 5 (upload), and section 6 (invite testers). Friends can wait for a later build; see "Testing Friends with one iPhone" below.
+
 ## 1. One-time setup
 
 1. **Join the Apple Developer Program** at developer.apple.com/programs ($99 a year). Approval can take a day or two.
@@ -110,8 +112,10 @@ TestFlight builds expire after 90 days.
 
 > Thanks for trying Movie Library! The app starts with an empty shelf, so please use it with your own movies.
 >
-> - Add a few titles each way: scan a DVD or Blu-ray case, type one in, or import a spreadsheet.
-> - Open a title and check off Watched and Reviewed, then rate it.
+> - Add a few titles each way: scan the barcode on a DVD or Blu-ray case, type one in, or import a spreadsheet.
+> - Open a title, check it off as watched, and rate it. Try it for a family member too.
+> - Make a list and add a few movies to it.
+> - Try the app in dark mode.
 > - Flip through your shelf, and try search and filters.
 > - Use Tonight to pick a movie.
 > - Sign in from the Profile tab and set your streaming services.
@@ -122,11 +126,20 @@ TestFlight builds expire after 90 days.
 
 **Sign-in for review:** no account is needed. Tell the reviewer: "No login required; Profile › Sign in only asks for a name."
 
+## Testing Friends with one iPhone
+
+Friends needs two Apple Accounts, but not two iPhones:
+
+1. **Second account on the Mac's Simulator.** Run the app from Xcode on an iPhone simulator. In the simulator's Settings app, sign in to iCloud with a second Apple Account (a family member's, or a new free one). Your iPhone, run from Xcode, is account one. Both talk to CloudKit's **Development** environment.
+2. **Make the records and indexes.** On both, open Profile › Friends, sign in with Apple, and pick a handle. Send a request from one and accept it on the other. Then add the indexes and deploy the schema to Production (steps 2–4 under "Set up Friends").
+3. **Then TestFlight.** TestFlight builds use **Production**, so after deploying the schema, invite a friend as a tester and add each other in the TestFlight build. (TestFlight itself can't create the record types; that has to happen from Xcode first.)
+
 ## 7. Check on a real iPhone first
 
 The simulator can't test everything. On a real iPhone, check:
 
-- Live cover scanning with the camera.
+- Barcode scanning with the camera (a few real DVD and Blu-ray cases).
+- Dark mode (Settings › Display & Brightness).
 - The tab bar hiding while the keyboard is up.
 - Picking a profile photo.
 - TMDB search on cellular data and offline.

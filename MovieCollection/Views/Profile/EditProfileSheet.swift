@@ -19,8 +19,6 @@ struct EditProfileSheet: View {
     @State private var photoData: Data?
     /// The sample profile's asset photo, shown until a photo is picked or removed.
     @State private var photoAssetName: String?
-    @State private var pickedPhoto: PhotosPickerItem?
-    @State private var photoError = false
     @Environment(\.dismiss) private var dismiss
 
     init(profile: UserProfile, onSave: @escaping (UserProfile) -> Void) {
@@ -40,10 +38,10 @@ struct EditProfileSheet: View {
                     HStack(spacing: 18) {
                         ProfileAvatar(name: name, photoData: photoData, photoAssetName: photoAssetName, size: 84)
                         VStack(alignment: .leading, spacing: 8) {
-                            PhotosPicker(selection: $pickedPhoto, matching: .images) {
-                                Text(hasPhoto ? "Change photo" : "Add a photo")
+                            ProfilePhotoButton(hasPhoto: hasPhoto) { prepared in
+                                photoData = prepared
+                                photoAssetName = nil
                             }
-                            .buttonStyle(.pill(.secondary, fontSize: 15, height: 38, fullWidth: false))
                             if hasPhoto {
                                 Button("Remove photo", role: .destructive) {
                                     photoData = nil
@@ -85,23 +83,6 @@ struct EditProfileSheet: View {
                     }
                     .disabled(name.trimmed.isEmpty)
                 }
-            }
-            .onChange(of: pickedPhoto) { _, item in
-                guard let item else { return }
-                Task {
-                    if let data = try? await item.loadTransferable(type: Data.self),
-                        let prepared = ProfilePhoto.prepared(from: data)
-                    {
-                        photoData = prepared
-                        photoAssetName = nil
-                    } else {
-                        photoError = true
-                    }
-                    pickedPhoto = nil
-                }
-            }
-            .alert("Couldn't use that photo", isPresented: $photoError) {
-                Button("OK", role: .cancel) {}
             }
         }
         .tint(Theme.Colors.action)

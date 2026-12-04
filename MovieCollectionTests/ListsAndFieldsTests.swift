@@ -76,7 +76,7 @@ struct ListTests {
         let appModel = try await TestSupport.makeAppModel()
         let babe = try #require(appModel.addList(named: "  Show Babe these movies ", emoji: "❤️", colorIndex: 2))
         #expect(babe.name == "Show Babe these movies")
-        #expect(babe.displayName == "❤️ Show Babe these movies")
+        #expect(babe.displayName == "Show Babe these movies", "Emoji aren't shown anymore")
         #expect(appModel.lists.last === babe)
         #expect(appModel.addList(named: "   ", emoji: nil, colorIndex: 0) == nil, "Lists need a name")
 

@@ -19,6 +19,8 @@ struct WatchSheet: View {
     let family: [FamilyMember]
     let onSave: (Date, String, [FamilyMember]) -> Void
     let onDelete: () -> Void
+    /// Logging a watch for this family member, without the user: they start ticked.
+    let member: FamilyMember?
 
     @State private var date: Date
     @State private var note: String
@@ -29,17 +31,19 @@ struct WatchSheet: View {
         titleName: String,
         watch: WatchEvent?,
         family: [FamilyMember] = [],
+        member: FamilyMember? = nil,
         onSave: @escaping (Date, String, [FamilyMember]) -> Void,
         onDelete: @escaping () -> Void
     ) {
         self.titleName = titleName
         self.watch = watch
         self.family = family
+        self.member = member
         self.onSave = onSave
         self.onDelete = onDelete
         _date = State(initialValue: watch?.date ?? .now)
         _note = State(initialValue: watch?.note ?? "")
-        _viewerIDs = State(initialValue: Set(watch?.viewers.map(\.id) ?? []))
+        _viewerIDs = State(initialValue: Set(watch?.viewers.map(\.id) ?? member.map { [$0.id] } ?? []))
     }
 
     var body: some View {
@@ -80,7 +84,7 @@ struct WatchSheet: View {
             .padding(.vertical, 16)
             .foregroundStyle(Theme.Colors.text)
             .background(Theme.Colors.background.ignoresSafeArea())
-            .navigationTitle(watch == nil ? "Log a watch" : "Edit watch")
+            .navigationTitle(watch != nil ? "Edit watch" : member.map { "\($0.name)'s watch" } ?? "Log a watch")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

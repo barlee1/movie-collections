@@ -76,15 +76,20 @@ final class TitleDetailViewModel {
 
     /// The watch being edited in the watch sheet, or nil when logging a new one.
     private(set) var editingWatch: WatchEvent?
+    /// Logging a watch for this family member, without the user.
+    private(set) var loggingFor: FamilyMember?
     var isShowingWatchSheet = false
 
-    func startLoggingWatch() {
+    /// Opens the watch sheet for a new watch: the user's, or one only a family member was at.
+    func startLoggingWatch(for member: FamilyMember? = nil) {
         editingWatch = nil
+        loggingFor = member
         isShowingWatchSheet = true
     }
 
     func startEditing(_ watch: WatchEvent) {
         editingWatch = watch
+        loggingFor = nil
         isShowingWatchSheet = true
     }
 
@@ -94,6 +99,10 @@ final class TitleDetailViewModel {
         guard let title else { return }
         if let editingWatch {
             appModel.updateWatch(editingWatch, date: date, note: note, viewers: viewers)
+        } else if let loggingFor {
+            // Their watch, not the user's: it doesn't count toward the user's own.
+            let everyone = viewers.contains { $0.id == loggingFor.id } ? viewers : [loggingFor] + viewers
+            appModel.logWatch(of: title, on: date, note: note, viewers: everyone, includesYou: false)
         } else {
             appModel.logWatch(of: title, on: date, note: note, viewers: viewers)
         }
@@ -277,9 +286,29 @@ final class TitleDetailViewModel {
     }
 
     /// Updates the star rating from the inline picker, keeping any written text.
+    /// Rating a title that has no review yet starts one.
     func setRating(_ rating: Double) {
-        guard let title, let review = title.review, rating != review.rating else { return }
-        appModel.saveReview(for: title, rating: rating, text: review.text)
+        guard let title, rating != title.review?.rating else { return }
+        appModel.saveReview(for: title, rating: rating, text: title.review?.text ?? "")
+    }
+
+    /// The user's name in the people box: their profile name, or "You" for a guest.
+    var yourName: String {
+        guard let profile = appModel.profile, !profile.isGuest, !profile.name.trimmed.isEmpty else { return "You" }
+        return profile.name
+    }
+
+    /// The lists this title is on, e.g. "Want to watch, Watched", or nil if none.
+    var listNames: String? {
+        guard let title else { return nil }
+        let names = appModel.lists(containing: title).map(\.name)
+        return names.isEmpty ? nil : names.joined(separator: ", ")
+    }
+
+    /// "DVD", "Digital · Apple TV", or "Streaming · Netflix" for the top of the screen.
+    var formatText: String {
+        guard let title else { return "" }
+        return [title.format.rawValue, title.service?.shortName].compactMap { $0 }.joined(separator: " · ")
     }
 
     // MARK: - Display values
@@ -290,7 +319,7 @@ final class TitleDetailViewModel {
         var id: String { label }
     }
 
-    /// The bold-label lines under the location: title, rating, director, year, cast.
+    /// The details list at the bottom: title, rating, director, year, cast.
     var infoRows: [InfoRow] {
         guard let title else { return [] }
         return [InfoRow(label: "Title", value: title.title)] + Self.detailRows(for: title)

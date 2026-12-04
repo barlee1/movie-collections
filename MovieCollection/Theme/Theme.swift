@@ -31,37 +31,40 @@ enum Theme {
         static let accent = Color(hex: 0xF8CB00)
 
         // MARK: Page
+        // Each color has a light and a dark version, both made from the five
+        // brand colors. Dark mode is a deep plum (not black), with light pink
+        // text, so every text color meets WCAG AA contrast (4.5:1).
 
-        static let background = lighten(main, 0.86)
+        static let background = adaptive(lighten(main, 0.86), darken(secondary2, 0.4))
         /// Raised fills: cards, unselected chips, the search bar.
-        static let surface = lighten(main, 0.68)
-        static let text = secondary2
+        static let surface = adaptive(lighten(main, 0.68), darken(secondary2, 0.12))
+        static let text = adaptive(secondary2, lighten(main, 0.88))
         /// Secondary text, still readable on the page background.
-        static let textMuted = lighten(secondary2, 0.22)
+        static let textMuted = adaptive(lighten(secondary2, 0.22), lighten(main, 0.62))
         /// Placeholder text in fields.
-        static let textPlaceholder = lighten(secondary2, 0.45)
+        static let textPlaceholder = adaptive(lighten(secondary2, 0.45), lighten(main, 0.38))
         /// Hairline borders.
-        static let divider = secondary2.opacity(0.18)
+        static let divider = adaptive(secondary2.opacity(0.18), main.opacity(0.28))
         /// Dims the page behind the search panel.
-        static let backdrop = secondary2.opacity(0.3)
+        static let backdrop = adaptive(secondary2.opacity(0.3), Color.black.opacity(0.5))
         /// The ink soft shadows are tinted with.
-        static let shadow = secondary2
+        static let shadow = adaptive(secondary2, .black)
 
         // MARK: Actions
 
         /// Primary buttons and selected chips.
-        static let action = secondary
-        static let actionPressed = darken(secondary, 0.25)
+        static let action = adaptive(secondary, lighten(secondary, 0.14))
+        static let actionPressed = adaptive(darken(secondary, 0.25), secondary)
         /// Text and icons on `action`.
-        static let onAction = background
+        static let onAction = adaptive(lighten(main, 0.86), lighten(main, 0.92))
         /// The second button style ("See what your friends are watching").
-        static let actionAlt = secondary2
-        static let actionAltPressed = darken(secondary2, 0.3)
-        static let onActionAlt = background
+        static let actionAlt = adaptive(secondary2, main)
+        static let actionAltPressed = adaptive(darken(secondary2, 0.3), darken(main, 0.2))
+        static let onActionAlt = adaptive(lighten(main, 0.86), darken(secondary2, 0.35))
         /// Links and text-only buttons.
-        static let link = secondary
+        static let link = adaptive(secondary, lighten(secondary, 0.62))
         /// Validation hints and errors.
-        static let error = darken(main2, 0.45)
+        static let error = adaptive(darken(main2, 0.45), lighten(main2, 0.4))
 
         // MARK: Highlights
 
@@ -73,18 +76,18 @@ enum Theme {
         // MARK: Tints
 
         /// Light peach fills: review cards, search panel, icon circles.
-        static let tintMain = lighten(main2, 0.72)
-        /// Light green fills: profile stat cards, streaming tags.
-        static let tintSecondary = lighten(secondary, 0.86)
+        static let tintMain = adaptive(lighten(main2, 0.72), darken(main2, 0.62))
+        /// Light green fills: profile stat cards, the family box, streaming tags.
+        static let tintSecondary = adaptive(lighten(secondary, 0.86), darken(secondary, 0.25))
         /// Near-white fills: neutral tags.
-        static let tintNeutral = lighten(main, 0.94)
+        static let tintNeutral = adaptive(lighten(main, 0.94), darken(secondary2, 0.22))
 
         // MARK: Stars
 
         /// Filled stars on light backgrounds.
-        static let star = darken(main2, 0.25)
+        static let star = adaptive(darken(main2, 0.25), main2)
         /// Empty stars on light backgrounds.
-        static let starOff = main2
+        static let starOff = adaptive(main2, darken(main2, 0.4))
         /// Filled stars on dark cards.
         static let starOnDark = accent
         /// Empty stars on dark cards.
@@ -92,15 +95,15 @@ enum Theme {
 
         // MARK: Tab bar
 
-        static let navBar = secondary2
-        static let navBarContent = background
+        static let navBar = adaptive(secondary2, darken(secondary2, 0.62))
+        static let navBarContent = adaptive(lighten(main, 0.86), lighten(main, 0.82))
         static let navBarActive = accent
         static let navBarActiveContent = secondary2
 
         // MARK: Dark cards (friends' reviews)
 
         static let darkCard = secondary
-        static let onDarkCard = background
+        static let onDarkCard = lighten(main, 0.86)
         static let onDarkCardMuted = lighten(secondary, 0.75)
 
         // MARK: Posters
@@ -123,18 +126,34 @@ enum Theme {
             (secondary.mix(with: secondary2, by: 0.5), lighten(secondary.mix(with: secondary2, by: 0.5), 0.15)),
         ]
 
-        // MARK: User tags
+        // MARK: User tags and lists
 
-        /// Fill and text pairs for user-made tags, one per brand color.
+        /// Fill and text pairs for user-made tags and lists, one per brand color.
+        /// Dark mode uses deep fills with light text.
         static let tagColors: [(fill: Color, text: Color)] = [
-            (lighten(main, 0.55), darken(secondary2, 0.1)),
-            (lighten(main2, 0.55), darken(main2, 0.6)),
-            (lighten(secondary, 0.8), secondary),
-            (lighten(secondary2, 0.8), secondary2),
-            (lighten(accent, 0.6), darken(accent, 0.65)),
+            (adaptive(lighten(main, 0.55), darken(main, 0.62)), adaptive(darken(secondary2, 0.1), lighten(main, 0.85))),
+            (adaptive(lighten(main2, 0.55), darken(main2, 0.62)), adaptive(darken(main2, 0.6), lighten(main2, 0.8))),
+            (adaptive(lighten(secondary, 0.8), darken(secondary, 0.2)), adaptive(secondary, lighten(secondary, 0.8))),
+            (adaptive(lighten(secondary2, 0.8), darken(secondary2, 0.15)), adaptive(secondary2, lighten(secondary2, 0.85))),
+            (adaptive(lighten(accent, 0.6), darken(accent, 0.7)), adaptive(darken(accent, 0.65), lighten(accent, 0.6))),
         ]
 
         // MARK: Helpers
+
+        /// A color that follows the system's light or dark appearance.
+        private static func adaptive(_ light: Color, _ dark: Color) -> Color {
+            let lightColor = uiColor(light)
+            let darkColor = uiColor(dark)
+            return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? darkColor : lightColor })
+        }
+
+        /// The exact sRGB value of a (possibly mixed) color, so it can be used in a dynamic UIColor.
+        private static func uiColor(_ color: Color) -> UIColor {
+            let resolved = color.resolve(in: EnvironmentValues())
+            return UIColor(
+                red: CGFloat(resolved.red), green: CGFloat(resolved.green), blue: CGFloat(resolved.blue),
+                alpha: CGFloat(resolved.opacity))
+        }
 
         /// Mixes a color toward white. 0 keeps it, 1 is white.
         private static func lighten(_ color: Color, _ amount: Double) -> Color {
@@ -249,16 +268,6 @@ extension View {
     func themeShadow(_ shadow: Theme.Shadow) -> some View {
         self.shadow(color: shadow.color, radius: shadow.radius, x: 0, y: shadow.y)
     }
-
-    /// The design's "washed" photo treatment: desaturated, softer, and lifted
-    /// so images sit back into the warm page.
-    func washed() -> some View {
-        self
-            .saturation(0.6)
-            .contrast(0.85)
-            .brightness(0.1)
-            .opacity(0.94)
-    }
 }
 
 // MARK: - Hex colors
@@ -309,7 +318,6 @@ extension Color {
                 .resizable()
                 .scaledToFill()
                 .frame(width: 104, height: 104)
-                .washed()
                 .clipShape(Circle())
                 // 6pt ring outside the photo, matching the design's box-shadow ring.
                 .padding(6)

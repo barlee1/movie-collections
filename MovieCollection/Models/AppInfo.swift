@@ -10,6 +10,10 @@
 import Foundation
 
 nonisolated enum AppInfo {
+    /// True when UI tests launch the app (with "-UITesting"). Sample-data
+    /// shortcuts that people don't see are shown only then.
+    static var isUITesting: Bool { ProcessInfo.processInfo.arguments.contains("-UITesting") }
+
     /// The app's name as shown on the Home Screen and in the iPad sidebar.
     static let displayName = "Movie Library"
 

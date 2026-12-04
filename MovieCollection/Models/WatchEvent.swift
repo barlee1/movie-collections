@@ -4,15 +4,16 @@
 //
 //  Purpose: One time a title was watched: its date and an optional note.
 //  A title's watches make up its watch history ("1st watch", "2nd watch").
-//  A watch also records which family members were there.
+//  A watch also records which family members were there, and whether the
+//  user was (a family member can watch something without them).
 //  Used in: OwnedTitle, CollectionStore, the detail screen's watch history.
-//  Part of SchemaV5 (see SchemaVersions.swift); the app uses the WatchEvent typealias.
+//  Part of SchemaV6 (see SchemaVersions.swift); the app uses the WatchEvent typealias.
 //
 
 import Foundation
 import SwiftData
 
-extension SchemaV5 {
+extension SchemaV6 {
     @Model
     final class WatchEvent {
         var date: Date
@@ -20,10 +21,15 @@ extension SchemaV5 {
         var ownedTitle: OwnedTitle?
         /// Family members who were there (the inverse lives on FamilyMember).
         var viewers: [FamilyMember] = []
+        /// False for a watch only family members were at, logged from their row
+        /// on the detail screen. It doesn't count toward the user's own watches.
+        /// Added in version 6; older watches default to true.
+        var includesYou: Bool = true
 
-        init(date: Date, note: String = "") {
+        init(date: Date, note: String = "", includesYou: Bool = true) {
             self.date = date
             self.note = note
+            self.includesYou = includesYou
         }
     }
 }

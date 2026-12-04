@@ -57,10 +57,14 @@ extension CollectionStore {
     // MARK: - Watch history
 
     /// Logs a watch on the given date, with the family members who were there.
+    /// `includesYou: false` is a watch only those family members were at.
     @discardableResult
-    func logWatch(of title: OwnedTitle, on date: Date, note: String = "", viewers: [FamilyMember] = []) throws -> WatchEvent {
+    func logWatch(
+        of title: OwnedTitle, on date: Date, note: String = "", viewers: [FamilyMember] = [], includesYou: Bool = true
+    ) throws -> WatchEvent {
         let watch = addWatchEvent(to: title, date: date, note: note)
         watch.viewers = viewers
+        watch.includesYou = includesYou
         try context.save()
         return watch
     }
@@ -79,10 +83,11 @@ extension CollectionStore {
         try context.save()
     }
 
-    /// Removes every watch of a title (unchecking "Watched").
+    /// Removes every one of the user's watches of a title (unchecking "Watched").
+    /// Watches only family members were at stay.
     func clearWatches(of title: OwnedTitle) throws {
-        let watches = title.watches
-        title.watches = []
+        let watches = title.yourWatches
+        title.watches.removeAll(where: \.includesYou)
         title.legacyLastWatched = nil
         for watch in watches { context.delete(watch) }
         try context.save()

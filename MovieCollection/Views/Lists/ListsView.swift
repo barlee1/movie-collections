@@ -55,7 +55,8 @@ struct ListsView: View {
                         row(for: list)
                     }
                     .buttonStyle(.plain)
-                    .listRowBackground(Theme.Colors.surface)
+                    // Each list wears its own color.
+                    .listRowBackground(TagPalette.colors(list.colorIndex).fill)
                     .swipeActions {
                         Button("Delete", role: .destructive) { deleting = list }
                     }
@@ -69,12 +70,13 @@ struct ListsView: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
+        .contentMargins(.top, 4, for: .scrollContent)
         .frame(maxWidth: usesWideLayout ? Theme.Layout.wideWidth : Theme.Layout.readableWidth)
         .frame(maxWidth: .infinity)
         .themedScreen()
         .sheet(isPresented: $isMakingList) {
-            ListEditorSheet(list: nil) { name, emoji, colorIndex in
-                if let list = appModel.addList(named: name, emoji: emoji, colorIndex: colorIndex) {
+            ListEditorSheet(list: nil) { name, colorIndex in
+                if let list = appModel.addList(named: name, emoji: nil, colorIndex: colorIndex) {
                     router.push(.list(list.id))
                 }
             }
@@ -92,19 +94,20 @@ struct ListsView: View {
     }
 
     private func row(for list: MovieList) -> some View {
-        HStack(spacing: 14) {
-            ListPosterStrip(list: list)
+        let ink = TagPalette.colors(list.colorIndex).text
+        return HStack(spacing: 14) {
+            ListCollage(list: list, width: 60)
             VStack(alignment: .leading, spacing: 4) {
                 Text(list.displayName)
                     .font(Theme.Fonts.heading(19, relativeTo: .headline))
                 Text("\(list.entries.count) \(list.entries.count == 1 ? "movie" : "movies")")
-                    .font(Theme.Fonts.body(14, relativeTo: .subheadline))
-                    .foregroundStyle(Theme.Colors.textMuted)
+                    .font(Theme.Fonts.body(15, relativeTo: .subheadline))
             }
+            .foregroundStyle(ink)
             Spacer(minLength: 8)
             Image(systemName: "chevron.right")
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Theme.Colors.textMuted)
+                .foregroundStyle(ink)
         }
         .padding(.vertical, 6)
         .contentShape(.rect)

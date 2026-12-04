@@ -35,7 +35,7 @@ final class CollectionStore {
                 ModelConfiguration(isStoredInMemoryOnly: inMemory, cloudKitDatabase: .none)
             }
         return try ModelContainer(
-            for: Schema(versionedSchema: SchemaV5.self),
+            for: Schema(versionedSchema: SchemaV6.self),
             migrationPlan: RewindClubMigrationPlan.self,
             configurations: configuration
         )
