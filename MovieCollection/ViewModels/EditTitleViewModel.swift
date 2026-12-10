@@ -42,6 +42,8 @@ final class EditTitleViewModel {
         }
     }
     var service: StreamingService?
+    /// DVD, Blu-ray, VHS, or Other, for a physical copy.
+    var physicalMedia: PhysicalMedia
     /// Where the disc is. Only used for physical copies.
     var location: StorageLocation?
     var loanedTo: String
@@ -74,6 +76,7 @@ final class EditTitleViewModel {
         overview = title.overview
         notes = title.notes
         format = title.format
+        physicalMedia = title.physicalMedia
         service = title.service
         location = title.storageLocation ?? (title.format.isPhysical ? appModel.location(.shelf) : nil)
         loanedTo = title.loanedTo ?? ""
@@ -97,6 +100,7 @@ final class EditTitleViewModel {
         var info: [String]
         var kind: TitleKind
         var format: MediaFormat
+        var physicalMedia: PhysicalMedia
         var service: StreamingService?
         var locationID: UUID?
         var loanedTo: String
@@ -113,7 +117,7 @@ final class EditTitleViewModel {
     private var draft: Draft {
         Draft(
             info: [name, yearText, runtimeText, director, castText, genresText, overview, notes], kind: kind,
-            format: format, service: service, locationID: location?.id, loanedTo: loanedTo, loanedOn: loanedOn,
+            format: format, physicalMedia: physicalMedia, service: service, locationID: location?.id, loanedTo: loanedTo, loanedOn: loanedOn,
             dueBack: dueBack, filmRating: filmRating, tagIDs: tags.map(\.id), hasReview: hasReview, rating: rating,
             reviewText: reviewText, customDrafts: customDrafts)
     }
@@ -169,6 +173,7 @@ final class EditTitleViewModel {
         title.overview = overview.trimmed
         title.notes = notes.trimmed
         title.filmRating = filmRating
+        if format.isPhysical { title.physicalMedia = physicalMedia }
         guard appModel.updateFormat(of: title, format: format, service: service) else { return false }
 
         if format.isPhysical, let location {

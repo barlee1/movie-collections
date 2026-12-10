@@ -2,9 +2,10 @@
 //  MediaFormat.swift
 //  MovieCollection
 //
-//  Purpose: How the user has a title (DVD, a digital copy they own, or through a
-//  streaming subscription), the service it lives on, and whether it's a
-//  movie or TV show.
+//  Purpose: How the user has a title (a physical copy, a digital copy they
+//  own, or through a streaming subscription), which kind of physical copy
+//  (DVD, Blu-ray, VHS, or Other), the service it lives on, and whether it's
+//  a movie or TV show.
 //  Used in: OwnedTitle, shelf badges, detail location tags, filters, forms.
 //
 
@@ -18,6 +19,10 @@ nonisolated enum MediaFormat: String, Codable, CaseIterable, Identifiable, Senda
     case streaming = "Streaming"
 
     var id: String { rawValue }
+
+    /// The name on format pickers. The physical case is stored as "DVD" (from
+    /// before Blu-ray and VHS); which kind of disc is in `PhysicalMedia`.
+    var label: String { self == .dvd ? "Physical" : rawValue }
 
     /// DVD and Digital are owned; Streaming is only available while subscribed.
     var isOwned: Bool { self != .streaming }
@@ -46,6 +51,32 @@ nonisolated enum MediaFormat: String, Codable, CaseIterable, Identifiable, Senda
         case .dvd: "Physical copy on your shelf"
         case .digital: "Digital copy you own on \(serviceName)"
         case .streaming: "Included with \(serviceName) — could leave the service"
+        }
+    }
+}
+
+// MARK: - Physical media
+
+/// Which kind of physical copy the user has.
+nonisolated enum PhysicalMedia: String, Codable, CaseIterable, Identifiable, Sendable {
+    case dvd = "DVD"
+    case bluRay = "Blu-ray"
+    case vhs = "VHS"
+    case other = "Other"
+
+    var id: String { rawValue }
+
+    var systemImage: String { self == .vhs ? "recordingtape" : "opticaldisc" }
+
+    /// Reads a spreadsheet's format cell, e.g. "Blu-ray", "4K", or "VHS". Nil if it isn't physical media.
+    static func parse(_ text: String?) -> PhysicalMedia? {
+        guard let text else { return nil }
+        switch TitleMatcher.normalize(text) {
+        case "dvd": return .dvd
+        case "blu ray", "bluray", "4k", "4k uhd", "uhd", "blu ray 4k": return .bluRay
+        case "vhs", "tape", "videotape", "video tape": return .vhs
+        case "other", "laserdisc", "physical", "disc": return .other
+        default: return nil
         }
     }
 }

@@ -7,7 +7,7 @@
 //  title can have one value for it. Stays on the phone and isn't shared.
 //  Used in: Settings › Organizing › Custom fields, the detail screen, the
 //  Edit form, the Shelf filter, and spreadsheet import and export.
-//  Part of SchemaV7 (see SchemaVersions.swift); the app uses the typealiases.
+//  Part of SchemaV8 (see SchemaVersions.swift); the app uses the typealiases.
 //
 
 import Foundation
@@ -45,7 +45,7 @@ nonisolated enum CustomFieldKind: String, Codable, CaseIterable, Identifiable, S
     }
 }
 
-extension SchemaV7 {
+extension SchemaV8 {
     @Model
     final class CustomField {
         var id: UUID = UUID()
@@ -88,7 +88,7 @@ extension SchemaV7 {
     }
 }
 
-extension SchemaV7.CustomFieldValue {
+extension SchemaV8.CustomFieldValue {
     /// The value as shown on the detail screen, e.g. "Yes", "$19.99" style numbers, or "Nov 9, 2026".
     /// Nil when there's nothing to show.
     var displayText: String? {
@@ -118,7 +118,7 @@ extension SchemaV7.CustomFieldValue {
     }
 }
 
-extension SchemaV7.OwnedTitle {
+extension SchemaV8.OwnedTitle {
     /// This title's value for a field, if it has one.
     func customValue(for field: CustomField) -> CustomFieldValue? {
         customValues.first { $0.field?.id == field.id }

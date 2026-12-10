@@ -269,3 +269,47 @@ struct SecretsTests {
 
     private final class BundleMarker {}
 }
+
+@Suite("Physical formats")
+@MainActor
+struct PhysicalMediaTests {
+
+    @Test("Spreadsheet cells are read as DVD, Blu-ray, VHS, or Other")
+    func parsing() {
+        #expect(PhysicalMedia.parse("Blu-ray") == .bluRay)
+        #expect(PhysicalMedia.parse("4K") == .bluRay)
+        #expect(PhysicalMedia.parse("vhs") == .vhs)
+        #expect(PhysicalMedia.parse("LaserDisc") == .other)
+        #expect(PhysicalMedia.parse("Netflix") == nil)
+        #expect(ImportParsing.format("VHS") == .dvd, "VHS is a physical copy")
+    }
+
+    @Test("A Blu-ray shows as Blu-ray everywhere and round-trips through a spreadsheet")
+    func names() async throws {
+        let appModel = try await TestSupport.makeAppModel()
+        let apollo = try #require(appModel.titles.first { $0.title == "Apollo 13" && $0.format.isPhysical })
+        let edit = EditTitleViewModel(title: apollo, appModel: appModel)
+        edit.physicalMedia = .bluRay
+        #expect(edit.hasChanges)
+        #expect(edit.save())
+        #expect(apollo.formatName == "Blu-ray")
+        #expect(apollo.locationLabel == "Owned · Blu-ray")
+        #expect(ShelfViewModel.title(apollo, containsText: "blu-ray"))
+        #expect(CollectionExporter.csv(for: [apollo]).contains(",Blu-ray,"))
+
+        let parsed = SpreadsheetImporter.parse(
+            csv: "Title,Year,Format\nShrek,2001,VHS\n", catalog: appModel.catalog, shelf: [])
+        let row = try #require(parsed.titles.first)
+        #expect(row.format == .dvd)
+        #expect(row.physicalMedia == .vhs)
+        #expect(SpreadsheetImportViewModel.makeOwnedTitle(from: row).physicalMedia == .vhs)
+    }
+
+    @Test("Digital and streaming copies keep their own names")
+    func nonPhysical() {
+        let title = OwnedTitle(title: "Streamed", format: .streaming, service: .netflix)
+        title.physicalMedia = .vhs
+        #expect(title.formatName == "Streaming")
+        #expect(MediaFormat.dvd.label == "Physical")
+    }
+}

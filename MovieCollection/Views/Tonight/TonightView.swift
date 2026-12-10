@@ -132,7 +132,7 @@ struct TonightView: View {
                 group("Format") {
                     ChipButton(label: "Any", isOn: viewModel.format == nil) { viewModel.format = nil }
                     ForEach(MediaFormat.allCases) { format in
-                        ChipButton(label: format.rawValue, isOn: viewModel.format == format) {
+                        ChipButton(label: format.label, isOn: viewModel.format == format) {
                             viewModel.format = format
                         }
                     }
@@ -330,6 +330,7 @@ private struct TonightResultsPanel: View {
                                     format: title.format,
                                     isWatched: title.isWatched,
                                     poster: .of(title),
+                                    formatName: title.formatName,
                                     titleSize: 17
                                 )
                             }

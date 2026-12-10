@@ -4,7 +4,8 @@
 //
 //  Purpose: Form pieces shared by the add form and the edit sheet: where a
 //  disc is (with who borrowed it, since when, and an optional due-back date
-//  when it's loaned out), and a title's tags.
+//  when it's loaned out), a title's tags, and which kind of physical copy it
+//  is (DVD, Blu-ray, VHS, or Other).
 //  Used in: AddTitleView, EditTitleView, MoveDiscSheet.
 //
 
@@ -124,5 +125,23 @@ struct TagsField: View {
     .task {
         await appModel.start()
         selection = appModel.location(.loanedOut)
+    }
+}
+
+// MARK: - Physical format
+
+/// Chips for which kind of physical copy: DVD, Blu-ray, VHS, or Other.
+struct PhysicalMediaPicker: View {
+    @Binding var selection: PhysicalMedia
+
+    var body: some View {
+        FlowLayout {
+            ForEach(PhysicalMedia.allCases) { media in
+                ChipButton(label: media.rawValue, isOn: selection == media, size: .small) {
+                    selection = media
+                }
+                .accessibilityIdentifier("physicalMedia.\(media.rawValue)")
+            }
+        }
     }
 }

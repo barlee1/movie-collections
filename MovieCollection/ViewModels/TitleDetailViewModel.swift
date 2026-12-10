@@ -315,7 +315,7 @@ final class TitleDetailViewModel {
     /// "DVD", "Digital · Apple TV", or "Streaming · Netflix" for the top of the screen.
     var formatText: String {
         guard let title else { return "" }
-        return [title.format.rawValue, title.service?.shortName].compactMap { $0 }.joined(separator: " · ")
+        return [title.formatName, title.service?.shortName].compactMap { $0 }.joined(separator: " · ")
     }
 
     // MARK: - Display values

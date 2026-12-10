@@ -7,13 +7,13 @@
 //  links to a shelf title or keeps a catalog snapshot (TMDB ID, title, year,
 //  poster) for a movie that isn't on the shelf.
 //  Used in: Lists tab, the detail screen's Add to list, Add search results.
-//  Part of SchemaV7 (see SchemaVersions.swift); the app uses the typealiases.
+//  Part of SchemaV8 (see SchemaVersions.swift); the app uses the typealiases.
 //
 
 import Foundation
 import SwiftData
 
-extension SchemaV7 {
+extension SchemaV8 {
     @Model
     final class MovieList {
         var id: UUID = UUID()
@@ -79,7 +79,7 @@ extension SchemaV7 {
     }
 }
 
-extension SchemaV7.MovieList {
+extension SchemaV8.MovieList {
     /// Entries in the user's order.
     var sortedEntries: [ListEntry] { entries.sorted { $0.sortOrder < $1.sortOrder } }
 
@@ -91,7 +91,7 @@ extension SchemaV7.MovieList {
     static let starters = ["Want to watch", "Watched"]
 }
 
-extension SchemaV7.ListEntry {
+extension SchemaV8.ListEntry {
     /// The title shown for this entry: the shelf title's if linked, else the snapshot.
     var displayTitle: String { ownedTitle?.title ?? title }
     var displayYear: Int? { ownedTitle?.year ?? year }

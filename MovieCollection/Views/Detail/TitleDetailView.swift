@@ -128,7 +128,7 @@ struct TitleDetailView: View {
     @ViewBuilder
     private var headerTags: some View {
         if let title = viewModel.title {
-            TagView(text: viewModel.formatText, style: title.format.tagStyle, systemImage: title.format.systemImage)
+            TagView(text: viewModel.formatText, style: title.format.tagStyle, systemImage: title.formatSystemImage)
                 .fixedSize()
                 .accessibilityLabel("Format: \(viewModel.formatText)")
         }

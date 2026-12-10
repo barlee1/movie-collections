@@ -72,6 +72,7 @@ struct TitlePosterGrid: View {
                         format: title.format,
                         isWatched: title.isWatched,
                         poster: .of(title),
+                        formatName: title.formatName,
                         titleSize: usesWideLayout ? 22 : 20
                     )
                 }

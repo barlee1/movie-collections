@@ -204,10 +204,15 @@ struct AddTitleView: View {
             SectionLabel(text: "Format", size: 12)
             FlowLayout {
                 ForEach(MediaFormat.allCases) { format in
-                    ChipButton(label: format.rawValue, isOn: viewModel.format == format, size: .small) {
+                    ChipButton(label: format.label, isOn: viewModel.format == format, size: .small) {
                         viewModel.format = format
                     }
                 }
+            }
+            if viewModel.format.isPhysical {
+                SectionLabel(text: "Physical format", size: 12)
+                    .padding(.top, 6)
+                PhysicalMediaPicker(selection: $viewModel.physicalMedia)
             }
             if viewModel.format.needsService {
                 SectionLabel(text: viewModel.format == .streaming ? "Streaming on" : "Digital copy on", size: 12)

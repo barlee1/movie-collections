@@ -200,8 +200,8 @@ struct SchemaTests {
     @Test("The store uses the newest schema version, with every older one in the migration plan")
     func versionedStore() throws {
         #expect(SchemaV1.versionIdentifier == Schema.Version(1, 0, 0))
-        #expect(SchemaV7.versionIdentifier == Schema.Version(7, 0, 0))
-        #expect(RewindClubMigrationPlan.schemas.count == 7)
+        #expect(SchemaV8.versionIdentifier == Schema.Version(8, 0, 0))
+        #expect(RewindClubMigrationPlan.schemas.count == 8)
         let container = try CollectionStore.makeContainer(inMemory: true)
         let entityNames = Set(container.schema.entities.map(\.name))
         #expect(entityNames == [
@@ -270,6 +270,31 @@ struct SchemaTests {
         #expect(title.notes == "")
         #expect(title.watches.count == 1)
         #expect(title.watchCount == 0, "The family-only watch still isn't the user's")
+    }
+
+    @Test("A version 7 store opens as version 8, with every disc a DVD")
+    func migratesFromVersion7() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "Migration-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appending(path: "shelf.store")
+
+        do {
+            let old = try ModelContainer(
+                for: Schema(versionedSchema: SchemaV7.self),
+                configurations: ModelConfiguration(url: url, cloudKitDatabase: .none))
+            let context = ModelContext(old)
+            let title = SchemaV7.OwnedTitle(title: "Version Seven", format: .dvd)
+            title.notes = "Kept"
+            context.insert(title)
+            try context.save()
+        }
+
+        let store = CollectionStore(container: try CollectionStore.makeContainer(url: url))
+        let title = try #require(try store.allTitles().first)
+        #expect(title.notes == "Kept")
+        #expect(title.physicalMedia == .dvd)
+        #expect(title.formatName == "DVD")
     }
 
     @Test("Every model can be made with no values, as iCloud sync needs")

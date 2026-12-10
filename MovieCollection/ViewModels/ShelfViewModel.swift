@@ -207,7 +207,7 @@ final class ShelfViewModel {
         let search = text.trimmed
         guard !search.isEmpty else { return true }
         let fields =
-            [title.title, title.director, title.year.map(String.init) ?? "", title.notes, title.overview]
+            [title.title, title.director, title.year.map(String.init) ?? "", title.notes, title.overview, title.formatName]
             + title.cast + title.genres + title.tags.map(\.name)
         return fields.contains { $0.localizedStandardContains(search) }
     }

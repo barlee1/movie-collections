@@ -181,6 +181,7 @@ private struct ShelfContent: View {
                         format: title.format,
                         isWatched: title.isWatched,
                         poster: .of(title),
+                        formatName: title.formatName,
                         titleSize: usesWideLayout ? 24 : 20
                     )
                 }

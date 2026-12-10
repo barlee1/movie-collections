@@ -88,12 +88,14 @@ struct TagView: View {
 /// The small dark badge in a poster's top-left corner, e.g. "DVD".
 struct FormatBadge: View {
     let format: MediaFormat
+    /// The name to show, like "Blu-ray". Defaults to the format's own name.
+    var name: String? = nil
 
     var body: some View {
         HStack(spacing: 5) {
             Image(systemName: format.badgeSystemImage)
                 .font(.system(size: 11, weight: .bold))
-            Text(format.rawValue.uppercased())
+            Text((name ?? format.rawValue).uppercased())
                 .font(Theme.Fonts.body(11, weight: .bold, relativeTo: .caption2))
                 .tracking(0.88)
                 // One line always; shrinks a little on small posters instead of wrapping.
