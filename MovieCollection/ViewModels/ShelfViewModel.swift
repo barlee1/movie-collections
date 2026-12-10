@@ -3,7 +3,7 @@
 //  MovieCollection
 //
 //  Purpose: State for the Shelf tab: the standard iOS search (one box that
-//  searches title, director, cast, genre, year, and tags, plus suggestion tokens),
+//  searches title, director, cast, genre, year, tags, notes, and overview, plus suggestion tokens),
 //  the watched scopes, the filter sheet, and the sort order.
 //  Used in: ShelfView, ShelfFilterSheet.
 //
@@ -201,11 +201,14 @@ final class ShelfViewModel {
         return Self.title(title, containsText: query)
     }
 
-    /// One search box for everything: title, director, cast, genres, year, and tags.
-    private static func title(_ title: OwnedTitle, containsText text: String) -> Bool {
+    /// One search box for everything: title, director, cast, genres, year, tags,
+    /// the user's notes, and keywords in the overview.
+    static func title(_ title: OwnedTitle, containsText text: String) -> Bool {
         let search = text.trimmed
         guard !search.isEmpty else { return true }
-        let fields = [title.title, title.director, title.year.map(String.init) ?? ""] + title.cast + title.genres + title.tags.map(\.name)
+        let fields =
+            [title.title, title.director, title.year.map(String.init) ?? "", title.notes, title.overview]
+            + title.cast + title.genres + title.tags.map(\.name)
         return fields.contains { $0.localizedStandardContains(search) }
     }
 

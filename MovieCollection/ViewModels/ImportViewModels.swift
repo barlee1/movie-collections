@@ -173,6 +173,7 @@ final class SpreadsheetImportViewModel {
         }
         title.kind = row.kind
         title.filmRating = row.filmRating ?? title.filmRating
+        title.notes = row.notes.trimmed
         return title
     }
 }

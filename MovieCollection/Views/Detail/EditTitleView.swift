@@ -2,10 +2,12 @@
 //  EditTitleView.swift
 //  MovieCollection
 //
-//  Purpose: The full-screen Edit form for a title: film rating, how the user
-//  has it (format and service), where a disc is (and who borrowed it), tags,
-//  their custom fields, and their half-star review. Also removes the title from the shelf. Watch
-//  history is edited on the detail screen. Leaving with unsaved changes asks first.
+//  Purpose: The full-screen Edit form for everything about a title: its name,
+//  type, year, runtime, director, cast, genres, overview, and notes; film
+//  rating, how the user has it (format and service), where a disc is (and who
+//  borrowed it), tags, their custom fields, and their half-star review. Also
+//  removes the title from the shelf. Watch history and the poster are changed
+//  on the detail screen. Leaving with unsaved changes asks first.
 //  Used in: RootTabView (Route.editTitle), opened from the detail screen's Edit.
 //
 
@@ -27,16 +29,42 @@ struct EditTitleView: View {
     var body: some View {
         Form {
             Section {
-                Text(viewModel.title.title)
+                Text(viewModel.name.trimmed.isEmpty ? viewModel.title.title : viewModel.name)
                     .font(Theme.Fonts.heading(26, relativeTo: .title))
                     .accessibilityAddTraits(.isHeader)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
             }
 
+            Section("Movie info") {
+                infoFields
+            }
+
+            Section {
+                TextField("Cast, one name per line", text: $viewModel.castText, axis: .vertical)
+                    .lineLimit(3...12)
+                    .accessibilityIdentifier("edit.cast")
+            } header: {
+                Text("Cast")
+            } footer: {
+                Text("One name per line, in billing order.")
+            }
+
+            Section("Overview") {
+                TextField("What it's about", text: $viewModel.overview, axis: .vertical)
+                    .lineLimit(3...12)
+                    .accessibilityIdentifier("edit.overview")
+            }
+
+            Section("Your notes") {
+                TextField("Like \"Signed copy\" or \"Watch with Dad\"", text: $viewModel.notes, axis: .vertical)
+                    .lineLimit(2...8)
+                    .accessibilityIdentifier("edit.notes")
+            }
+
             Section("Film rating") {
                 FlowLayout {
-                    ForEach(viewModel.title.kind.ratingOptions) { rating in
+                    ForEach(viewModel.kind.ratingOptions) { rating in
                         ChipButton(label: rating.label, isOn: viewModel.filmRating == rating, size: .small) {
                             viewModel.filmRating = viewModel.filmRating == rating ? nil : rating
                         }
@@ -136,6 +164,46 @@ struct EditTitleView: View {
     }
 
     // MARK: - Sections
+
+    /// Title, type, year, runtime, director, and genres.
+    @ViewBuilder
+    private var infoFields: some View {
+        labeledField("Title", text: $viewModel.name, identifier: "edit.title",
+            error: viewModel.nameIsValid ? nil : "A title is needed.")
+        Picker("Type", selection: $viewModel.kind) {
+            ForEach(TitleKind.allCases) { kind in
+                Text(kind.rawValue).tag(kind)
+            }
+        }
+        .pickerStyle(.segmented)
+        .padding(.vertical, 4)
+        labeledField("Year", text: $viewModel.yearText, identifier: "edit.year", keyboard: .numberPad,
+            error: viewModel.yearIsValid ? nil : "Enter a year like 2006.")
+        labeledField(viewModel.kind == .tvShow ? "Minutes per episode" : "Runtime in minutes", text: $viewModel.runtimeText,
+            identifier: "edit.runtime", keyboard: .numberPad,
+            error: viewModel.runtimeIsValid ? nil : "Enter minutes, like 130.")
+        labeledField(viewModel.kind == .tvShow ? "Created by" : "Director", text: $viewModel.director, identifier: "edit.director")
+        labeledField("Genres, separated by commas", text: $viewModel.genresText, identifier: "edit.genres")
+    }
+
+    private func labeledField(
+        _ label: String, text: Binding<String>, identifier: String, keyboard: UIKeyboardType = .default, error: String? = nil
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label)
+                .font(Theme.Fonts.body(13, weight: .semibold))
+                .foregroundStyle(Theme.Colors.textMuted)
+            TextField(label, text: text)
+                .keyboardType(keyboard)
+                .accessibilityIdentifier(identifier)
+            if let error {
+                Text(error)
+                    .font(Theme.Fonts.body(13, relativeTo: .footnote))
+                    .foregroundStyle(Theme.Colors.error)
+            }
+        }
+        .padding(.vertical, 2)
+    }
 
     @ViewBuilder
     private var formatPicker: some View {

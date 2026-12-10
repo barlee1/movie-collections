@@ -221,6 +221,19 @@ extension CollectionStore {
         try context.save()
     }
 
+    /// Gives a tag exactly these titles: adds it to new ones and takes it off
+    /// the rest. The other side of `setTags(_:on:)`.
+    func setTitles(_ titles: [OwnedTitle], for tag: Tag) throws {
+        let keep = Set(titles.map(\.persistentModelID))
+        for title in tag.titles where !keep.contains(title.persistentModelID) {
+            title.tags.removeAll { $0 === tag }
+        }
+        for title in titles where !title.tags.contains(where: { $0 === tag }) {
+            title.tags.append(tag)
+        }
+        try context.save()
+    }
+
     /// Renames a tag. Renaming to another tag's name merges the two instead.
     func renameTag(_ tag: Tag, to name: String) throws {
         let cleaned = name.cleanedTagName

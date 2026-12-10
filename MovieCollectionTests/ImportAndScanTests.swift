@@ -205,7 +205,7 @@ struct LetterboxdImportTests {
             2023-03-03,Inception,2010,https://boxd.it/a,,,,2023-03-03
             """
         let entries = LetterboxdImporter.parse(csvFiles: [ratings, diary])
-        let inception = try? #require(entries.first)
+        let inception = entries.first
         #expect(entries.count == 1)
         #expect(inception?.rating == 4.5)
         #expect(Calendar.current.component(.month, from: inception?.watchedDate ?? .distantPast) == 6)

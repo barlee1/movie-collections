@@ -37,8 +37,13 @@ struct ScreenHeader: View {
 /// The design's plain back arrow. Pops the current navigation stack.
 struct BackButton: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.hidesBackButton) private var hidesBackButton
 
     var body: some View {
+        if !hidesBackButton { button }
+    }
+
+    private var button: some View {
         Button {
             dismiss()
         } label: {
@@ -61,6 +66,8 @@ extension EnvironmentValues {
     /// True on iPad full screen or a large window: RootTabView shows the
     /// sidebar, draws everything larger, and screens use their roomier layouts.
     @Entry var usesWideLayout = false
+    /// True for a screen that's first in an iPad split view column, so it has no Back.
+    @Entry var hidesBackButton = false
 }
 
 extension DynamicTypeSize {

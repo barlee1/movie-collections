@@ -82,6 +82,8 @@ nonisolated struct ImportedTitle: Identifiable, Hashable, Sendable {
     var locationName: String?
     /// Tag names; new ones become new tags.
     var tagNames: [String] = []
+    /// The user's own notes about the title.
+    var notes: String = ""
     /// The catalog movie this row matched, used to fill in director, cast, and genres.
     var catalogMatch: Movie?
     /// Already on the user's shelf, so it's unchecked by default.
@@ -104,6 +106,7 @@ nonisolated enum SpreadsheetImporter {
         ("Type", "Movie or TV Show"),
         ("Where", "For discs, e.g. Shelf"),
         ("Tags", "Separated by commas"),
+        ("Notes", "Your own notes"),
         ("Your custom fields", "A column named like the field"),
     ]
 
@@ -113,7 +116,8 @@ nonisolated enum SpreadsheetImporter {
         "title", "name", "movie", "film", "year", "release year", "service", "platform", "type", "kind",
         "format", "media", "copy", "rating", "film rating", "mpaa", "certificate", "watched", "last watched",
         "date watched", "watched date", "where", "stored", "storage", "shelf location", "place", "tags", "tag",
-        "labels", "times watched", "my rating", "review", "director", "cast", "genres",
+        "labels", "times watched", "my rating", "review", "director", "cast", "genres", "notes", "note",
+        "comments",
     ]
 
     struct Result: Sendable {
@@ -154,6 +158,7 @@ nonisolated enum SpreadsheetImporter {
                     locationName: ImportParsing.value(record, ["where", "stored", "storage", "shelf location", "place"]),
                 tagNames: (ImportParsing.value(record, ["tags", "tag", "labels"]) ?? "")
                     .split(separator: ",").map { String($0).cleanedTagName }.filter { !$0.isEmpty },
+                notes: ImportParsing.value(record, ["notes", "note", "comments"]) ?? "",
                 catalogMatch: match,
                     isAlreadyOnShelf: shelf.contains { TitleMatcher.isSameTitle($0.title, year: $0.year, as: title, year: year) },
                     otherCells: record.filter { !knownHeaders.contains($0.key.trimmed.lowercased()) && !$0.value.trimmed.isEmpty }

@@ -7,7 +7,7 @@
 //  title can have one value for it. Stays on the phone and isn't shared.
 //  Used in: Settings › Organizing › Custom fields, the detail screen, the
 //  Edit form, the Shelf filter, and spreadsheet import and export.
-//  Part of SchemaV6 (see SchemaVersions.swift); the app uses the typealiases.
+//  Part of SchemaV7 (see SchemaVersions.swift); the app uses the typealiases.
 //
 
 import Foundation
@@ -45,19 +45,24 @@ nonisolated enum CustomFieldKind: String, Codable, CaseIterable, Identifiable, S
     }
 }
 
-extension SchemaV6 {
+extension SchemaV7 {
     @Model
     final class CustomField {
-        var id: UUID
-        var name: String
-        var kind: CustomFieldKind
+        var id: UUID = UUID()
+        var name: String = ""
+        var kind: CustomFieldKind = CustomFieldKind.text
         /// The options for a Choice field, in the user's order.
-        var options: [String]
+        var options: [String] = []
         /// Position in Settings, the detail screen, and the Edit form.
-        var sortOrder: Int
+        var sortOrder: Int = 0
 
-        @Relationship(deleteRule: .cascade, inverse: \CustomFieldValue.field)
-        var values: [CustomFieldValue] = []
+        @Relationship(deleteRule: .cascade, originalName: "values", inverse: \CustomFieldValue.field)
+        var storedValues: [CustomFieldValue]? = []
+        /// `storedValues`, never nil. (iCloud sync needs the stored relationship to be optional.)
+        var values: [CustomFieldValue] {
+            get { storedValues ?? [] }
+            set { storedValues = newValue }
+        }
 
         init(name: String, kind: CustomFieldKind, options: [String] = [], sortOrder: Int) {
             self.id = UUID()
@@ -83,7 +88,7 @@ extension SchemaV6 {
     }
 }
 
-extension SchemaV6.CustomFieldValue {
+extension SchemaV7.CustomFieldValue {
     /// The value as shown on the detail screen, e.g. "Yes", "$19.99" style numbers, or "Nov 9, 2026".
     /// Nil when there's nothing to show.
     var displayText: String? {
@@ -113,7 +118,7 @@ extension SchemaV6.CustomFieldValue {
     }
 }
 
-extension SchemaV6.OwnedTitle {
+extension SchemaV7.OwnedTitle {
     /// This title's value for a field, if it has one.
     func customValue(for field: CustomField) -> CustomFieldValue? {
         customValues.first { $0.field?.id == field.id }

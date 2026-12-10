@@ -14,7 +14,7 @@ enum CollectionExporter {
 
     static let columns = [
         "Title", "Year", "Type", "Format", "Service", "Where", "Rating", "Watched", "Times Watched",
-        "My Rating", "Review", "Tags", "Director", "Cast", "Genres",
+        "My Rating", "Review", "Tags", "Director", "Cast", "Genres", "Notes",
     ]
 
     /// The shelf as CSV text, in A to Z order, with a column for each custom field.
@@ -35,7 +35,7 @@ enum CollectionExporter {
         var fields: [String] = [title.title, title.year.map(String.init) ?? "", title.kind.rawValue, title.format.rawValue]
         fields += [title.service?.rawValue ?? "", title.storageLocation?.name ?? "", title.filmRating?.rawValue ?? ""]
         fields += [watched, timesWatched, myRating, title.review?.text ?? "", tags]
-        fields += [title.director, title.cast.joined(separator: ", "), title.genres.joined(separator: ", ")]
+        fields += [title.director, title.cast.joined(separator: ", "), title.genres.joined(separator: ", "), title.notes]
         return fields
     }
 

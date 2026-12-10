@@ -200,8 +200,8 @@ struct SchemaTests {
     @Test("The store uses the newest schema version, with every older one in the migration plan")
     func versionedStore() throws {
         #expect(SchemaV1.versionIdentifier == Schema.Version(1, 0, 0))
-        #expect(SchemaV6.versionIdentifier == Schema.Version(6, 0, 0))
-        #expect(RewindClubMigrationPlan.schemas.count == 6)
+        #expect(SchemaV7.versionIdentifier == Schema.Version(7, 0, 0))
+        #expect(RewindClubMigrationPlan.schemas.count == 7)
         let container = try CollectionStore.makeContainer(inMemory: true)
         let entityNames = Set(container.schema.entities.map(\.name))
         #expect(entityNames == [
@@ -241,6 +241,46 @@ struct SchemaTests {
         #expect(title.watchCount == 1, "The old watched date became the first watch")
         #expect(title.lastWatched == watched)
         #expect(title.storageLocation?.role == .shelf, "DVDs land on the Shelf")
+    }
+
+    @Test("A version 6 store opens as version 7, keeping family-only watches and starting with empty notes")
+    func migratesFromVersion6() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "Migration-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appending(path: "shelf.store")
+
+        do {
+            let old = try ModelContainer(
+                for: Schema(versionedSchema: SchemaV6.self),
+                configurations: ModelConfiguration(url: url, cloudKitDatabase: .none))
+            let context = ModelContext(old)
+            let title = SchemaV6.OwnedTitle(title: "Version Six", format: .dvd)
+            context.insert(title)
+            let watch = SchemaV6.WatchEvent(date: .now, note: "")
+            watch.includesYou = false
+            context.insert(watch)
+            watch.ownedTitle = title
+            try context.save()
+        }
+
+        let store = CollectionStore(container: try CollectionStore.makeContainer(url: url))
+        let title = try #require(try store.allTitles().first)
+        #expect(title.title == "Version Six")
+        #expect(title.notes == "")
+        #expect(title.watches.count == 1)
+        #expect(title.watchCount == 0, "The family-only watch still isn't the user's")
+    }
+
+    @Test("Every model can be made with no values, as iCloud sync needs")
+    func defaultsForSync() throws {
+        let context = ModelContext(try CollectionStore.makeContainer(inMemory: true))
+        let title = OwnedTitle(title: "", format: .dvd)
+        context.insert(title)
+        context.insert(CustomFieldValue())
+        #expect(title.notes.isEmpty)
+        #expect(title.genres.isEmpty && title.cast.isEmpty)
+        try context.save()
     }
 
     @Test("Titles and reviews save and load through the versioned store")

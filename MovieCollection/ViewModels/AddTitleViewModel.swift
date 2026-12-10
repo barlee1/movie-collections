@@ -28,6 +28,8 @@ final class AddTitleViewModel {
     var castText = ""
     /// Comma-separated genres.
     var genresText = ""
+    /// The user's own notes, like "Signed copy".
+    var notes = ""
     var filmRating: FilmRating?
     var format: MediaFormat = .dvd {
         didSet {
@@ -171,6 +173,7 @@ final class AddTitleViewModel {
             service: service,
             lastWatched: hasWatched ? lastWatched : nil
         )
+        newTitle.notes = notes.trimmed
         guard appModel.add(newTitle) else { return nil }
         // Saved on the Shelf by default; move it if somewhere else was picked.
         if format.isPhysical, let location, location !== newTitle.storageLocation {

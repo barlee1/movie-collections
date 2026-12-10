@@ -223,6 +223,51 @@ final class MovieCollectionUITests: XCTestCase {
     }
 
     @MainActor
+    func testBrowseByActorOpensTheirMovie() throws {
+        let app = launchApp()
+        app.buttons["shelf.browse"].tap()
+        XCTAssertTrue(app.navigationBars["Browse"].waitForExistence(timeout: 3))
+
+        app.buttons["Actor"].tap()
+        // Actors are A to Z, so scroll down to the T's.
+        let hanks = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tom Hanks'")).firstMatch
+        for _ in 0..<12 where !hanks.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(hanks.waitForExistence(timeout: 3))
+        hanks.tap()
+
+        XCTAssertTrue(app.navigationBars["Tom Hanks"].waitForExistence(timeout: 3))
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Apollo 13'")).firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["Title: Apollo 13"].waitForExistence(timeout: 3))
+    }
+
+    @MainActor
+    func testTagScreenAddsTitles() throws {
+        let app = launchApp()
+        // Make a tag in Profile › Settings › Tags, then open it.
+        app.buttons["Profile"].tap()
+        app.buttons["Settings"].tap()
+        let tagsRow = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tags'")).firstMatch
+        XCTAssertTrue(tagsRow.waitForExistence(timeout: 3))
+        tagsRow.tap()
+        let newName = app.textFields["tags.newName"]
+        XCTAssertTrue(newName.waitForExistence(timeout: 3))
+        newName.tap()
+        newName.typeText("Space\n")
+        let spaceTag = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tag: Space'")).firstMatch
+        XCTAssertTrue(spaceTag.waitForExistence(timeout: 3))
+        spaceTag.tap()
+
+        app.buttons["tag.pickTitles"].tap()
+        XCTAssertTrue(app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH 'Titles tagged'")).firstMatch
+            .waitForExistence(timeout: 3))
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Apollo 13'")).firstMatch.tap()
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Apollo 13'")).firstMatch.waitForExistence(timeout: 3))
+    }
+
+    @MainActor
     func testImportSampleSpreadsheet() throws {
         let app = launchApp()
         app.buttons["Add"].tap()

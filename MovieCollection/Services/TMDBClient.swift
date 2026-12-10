@@ -64,18 +64,32 @@ nonisolated struct TMDBClient: RemoteMovieCatalog {
 
     /// A client using the key in Secrets.plist, or nil if there isn't one.
     /// Secrets.plist holds `TMDBReadAccessToken` (preferred) or `TMDBAPIKey`.
-    static func fromBundle(_ bundle: Bundle = .main) -> TMDBClient? {
-        guard let url = bundle.url(forResource: "Secrets", withExtension: "plist"),
+    /// Without a token there, the `TMDB_READ_ACCESS_TOKEN` environment variable
+    /// (set in a personal Xcode scheme) works too. Placeholder values like
+    /// "YOUR_TMDB_READ_ACCESS_TOKEN" count as no key.
+    static func fromBundle(_ bundle: Bundle = .main, environment: [String: String] = ProcessInfo.processInfo.environment)
+        -> TMDBClient?
+    {
+        var plist: [String: Any] = [:]
+        if let url = bundle.url(forResource: "Secrets", withExtension: "plist"),
             let data = try? Data(contentsOf: url),
-            let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
-        else { return nil }
-        if let token = (plist["TMDBReadAccessToken"] as? String)?.trimmed, !token.isEmpty {
+            let values = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+        {
+            plist = values
+        }
+        if let token = realValue(plist["TMDBReadAccessToken"] as? String) ?? realValue(environment["TMDB_READ_ACCESS_TOKEN"]) {
             return TMDBClient(credential: .readAccessToken(token))
         }
-        if let key = (plist["TMDBAPIKey"] as? String)?.trimmed, !key.isEmpty {
+        if let key = realValue(plist["TMDBAPIKey"] as? String) ?? realValue(environment["TMDB_API_KEY"]) {
             return TMDBClient(credential: .apiKey(key))
         }
         return nil
+    }
+
+    /// The trimmed value, or nil when it's empty or still a "YOUR_…" placeholder.
+    static func realValue(_ value: String?) -> String? {
+        guard let value = value?.trimmed, !value.isEmpty, !value.hasPrefix("YOUR_") else { return nil }
+        return value
     }
 
     // MARK: - Requests

@@ -141,7 +141,7 @@ struct EditTitleViewModelTests {
         let edit = EditTitleViewModel(title: apollo, appModel: appModel)
         #expect(edit.location?.role == .shelf, "DVDs start on the Shelf")
 
-        edit.location = try #require(appModel.location(.loanedOut))
+        edit.location = appModel.location(.loanedOut)
         edit.loanedTo = "  Sam "
         edit.filmRating = .pg13
         #expect(edit.save())

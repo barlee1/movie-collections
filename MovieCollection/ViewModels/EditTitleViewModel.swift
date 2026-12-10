@@ -2,9 +2,11 @@
 //  EditTitleViewModel.swift
 //  MovieCollection
 //
-//  Purpose: Draft edits for a title's format, service, where a disc is (and
-//  who borrowed it), film rating, tags, custom fields, and the user's review. Watch history
-//  is edited right on the detail screen. Nothing is saved until Save is tapped.
+//  Purpose: Draft edits for everything about a title: its name, type, year,
+//  runtime, director, cast, genres, overview, and notes; format, service, where
+//  a disc is (and who borrowed it), film rating, tags, custom fields, and the
+//  user's review. Watch history is edited right on the detail screen, and the
+//  poster from the poster's menu there. Nothing is saved until Save is tapped.
 //  Used in: EditTitleView.
 //
 
@@ -13,6 +15,25 @@ import Observation
 
 @Observable
 final class EditTitleViewModel {
+    // MARK: Movie info
+    var name: String
+    var kind: TitleKind {
+        didSet {
+            // Movie and TV ratings differ (PG-13 vs TV-14), so clear one that no longer applies.
+            if let filmRating, !kind.ratingOptions.contains(filmRating) { self.filmRating = nil }
+        }
+    }
+    var yearText: String
+    var runtimeText: String
+    var director: String
+    /// One name per line, in billing order.
+    var castText: String
+    /// Comma-separated genres.
+    var genresText: String
+    var overview: String
+    var notes: String
+
+    // MARK: How the user has it
     var format: MediaFormat {
         didSet {
             // Drop a service that doesn't fit the new format (e.g. Netflix on a DVD).
@@ -43,6 +64,15 @@ final class EditTitleViewModel {
     init(title: OwnedTitle, appModel: AppViewModel, startWithReview: Bool = false) {
         self.title = title
         self.appModel = appModel
+        name = title.title
+        kind = title.kind
+        yearText = title.year.map(String.init) ?? ""
+        runtimeText = title.runtime.map(String.init) ?? ""
+        director = title.director
+        castText = title.cast.joined(separator: "\n")
+        genresText = title.genres.joined(separator: ", ")
+        overview = title.overview
+        notes = title.notes
         format = title.format
         service = title.service
         location = title.storageLocation ?? (title.format.isPhysical ? appModel.location(.shelf) : nil)
@@ -64,6 +94,8 @@ final class EditTitleViewModel {
 
     /// The editable values, compared to know whether to ask before discarding.
     private struct Draft: Equatable {
+        var info: [String]
+        var kind: TitleKind
         var format: MediaFormat
         var service: StreamingService?
         var locationID: UUID?
@@ -80,6 +112,7 @@ final class EditTitleViewModel {
 
     private var draft: Draft {
         Draft(
+            info: [name, yearText, runtimeText, director, castText, genresText, overview, notes], kind: kind,
             format: format, service: service, locationID: location?.id, loanedTo: loanedTo, loanedOn: loanedOn,
             dueBack: dueBack, filmRating: filmRating, tagIDs: tags.map(\.id), hasReview: hasReview, rating: rating,
             reviewText: reviewText, customDrafts: customDrafts)
@@ -99,10 +132,42 @@ final class EditTitleViewModel {
 
     /// Digital and Streaming titles need a service before saving.
     var needsService: Bool { format.needsService && service == nil }
-    var canSave: Bool { !needsService }
+
+    // MARK: Validation (the same rules as the Add form)
+
+    private var year: Int? { Int(yearText.trimmed) }
+    private var runtime: Int? { Int(runtimeText.trimmed) }
+
+    var nameIsValid: Bool { !name.trimmed.isEmpty }
+
+    var yearIsValid: Bool {
+        yearText.trimmed.isEmpty || (year.map { (1870...2100).contains($0) } ?? false)
+    }
+
+    var runtimeIsValid: Bool {
+        runtimeText.trimmed.isEmpty || (runtime.map { $0 > 0 && $0 < 1000 } ?? false)
+    }
+
+    var canSave: Bool { nameIsValid && yearIsValid && runtimeIsValid && !needsService }
+
+    /// Cast from the text box: one per line (commas work too).
+    static func names(_ text: String) -> [String] {
+        text.split(whereSeparator: { $0 == "\n" || $0 == "," }).map { String($0).trimmed }.filter { !$0.isEmpty }
+    }
 
     /// Writes the draft to the title. Returns true when everything saved.
     func save() -> Bool {
+        guard canSave else { return false }
+        // Movie info is written straight to the title, then saved with the format below.
+        title.title = name.trimmed
+        title.kind = kind
+        title.year = year
+        title.runtime = runtime
+        title.director = director.trimmed
+        title.cast = Self.names(castText)
+        title.genres = genresText.split(separator: ",").map { String($0).trimmed }.filter { !$0.isEmpty }
+        title.overview = overview.trimmed
+        title.notes = notes.trimmed
         title.filmRating = filmRating
         guard appModel.updateFormat(of: title, format: format, service: service) else { return false }
 

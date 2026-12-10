@@ -12,6 +12,17 @@ import Foundation
 
 extension AppViewModel {
 
+    // MARK: - Notes
+
+    /// Saves the user's own notes about a title (not the review).
+    @discardableResult
+    func setNotes(_ notes: String, on title: OwnedTitle) -> Bool {
+        perform("save your notes") {
+            title.notes = notes.trimmed
+            try store.save()
+        }
+    }
+
     // MARK: - Watch history
 
     @discardableResult
@@ -124,6 +135,18 @@ extension AppViewModel {
     @discardableResult
     func setTags(_ tags: [Tag], on title: OwnedTitle) -> Bool {
         perform("save the tags") { try store.setTags(tags, on: title) }
+    }
+
+    /// Gives a tag exactly these titles (from the tag's own screen).
+    @discardableResult
+    func setTitles(_ titles: [OwnedTitle], for tag: Tag) -> Bool {
+        perform("save the tag's titles") { try store.setTitles(titles, for: tag) }
+    }
+
+    /// Takes a tag off one title.
+    @discardableResult
+    func removeTag(_ tag: Tag, from title: OwnedTitle) -> Bool {
+        setTags(title.tags.filter { $0 !== tag }, on: title)
     }
 
     /// Renaming to an existing tag's name merges the two.
