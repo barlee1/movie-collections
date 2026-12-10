@@ -10,6 +10,7 @@
 //  Used in: RootTabView (Route.settings).
 //
 
+import CloudKit
 import SwiftUI
 
 struct SettingsView: View {
@@ -90,7 +91,7 @@ struct SettingsView: View {
                 }
             }
         } message: {
-            Text("This removes every title, review, family member, and your profile from this phone. It can't be undone. Export your shelf first to keep a copy. Your friends account isn't deleted; delete it under Account › Friends.")
+            Text("This removes every title, review, family member, and your profile from this phone, and from iCloud and your other devices if iCloud sync is on. It can't be undone. Export your shelf first to keep a copy. Your friends account isn't deleted; delete it under Account › Friends.")
         }
         .confirmationDialog("Delete your friends account?", isPresented: $isConfirmingAccountDeletion, titleVisibility: .visible) {
             Button("Delete Friends Account", role: .destructive) {
@@ -265,6 +266,7 @@ struct SettingsView: View {
 
     private var dataSection: some View {
         section("Data") {
+            ICloudSyncRow()
             row("Import a spreadsheet", systemImage: "tablecells") { router.push(.importSpreadsheet) }
             row("Import from Letterboxd", systemImage: "star") { router.push(.importLetterboxd) }
 
@@ -304,6 +306,7 @@ struct SettingsView: View {
                 Link(destination: privacyURL) { rowLabel("Privacy policy", systemImage: "hand.raised") }
                     .buttonStyle(.plain)
             }
+            row("Acknowledgments", systemImage: "heart.text.square") { router.push(.acknowledgments) }
             VStack(alignment: .leading, spacing: 6) {
                 Text(AppInfo.tmdbCredit)
                 if let tmdbURL = AppInfo.tmdbURL {
@@ -383,4 +386,55 @@ struct SettingsView: View {
     .environment(SocialViewModel.preview(signedIn: true))
     .environment(AppRouter())
     .task { await appModel.start() }
+}
+
+/// Settings › Data: whether the shelf is syncing with the user's iCloud.
+private struct ICloudSyncRow: View {
+    @Environment(AppViewModel.self) private var appModel
+    @State private var accountStatus: CKAccountStatus?
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: isOn ? "icloud" : "icloud.slash")
+                .frame(width: 24)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("iCloud sync")
+                    .font(Theme.Fonts.body(16, weight: .semibold))
+                Text(detail)
+                    .font(Theme.Fonts.body(14, relativeTo: .subheadline))
+                    .foregroundStyle(Theme.Colors.textMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(Theme.Colors.text)
+        .frame(minHeight: 44)
+        .accessibilityElement(children: .combine)
+        .task {
+            // Only asked when syncing is set up: making a container without the
+            // iCloud capability would stop the app.
+            guard appModel.syncsWithICloud, let id = AppInfo.iCloudContainer else { return }
+            accountStatus = try? await CKContainer(identifier: id).accountStatus()
+        }
+    }
+
+    private var isOn: Bool { appModel.syncsWithICloud && accountStatus == .available }
+
+    private var detail: String {
+        guard appModel.syncsWithICloud else { return "Off in this build. Your shelf is saved on this device only." }
+        switch accountStatus {
+        case .available:
+            if let last = appModel.lastICloudSync {
+                return "On. Updated from your other devices \(last.formatted(.relative(presentation: .named)))."
+            }
+            return "On. Your shelf is saved in your iCloud account and shows up on your iPhone and iPad."
+        case .noAccount:
+            return "Sign in to iCloud in the Settings app to keep your shelf in iCloud. Until then it's saved on this device."
+        case .restricted, .temporarilyUnavailable:
+            return "iCloud isn't available right now. Your changes are saved here and sync later."
+        default:
+            return "Checking iCloud…"
+        }
+    }
 }

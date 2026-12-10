@@ -23,7 +23,7 @@ import CryptoKit
 import Foundation
 
 nonisolated struct CloudKitSocialService: SocialService {
-    static let containerIdentifier = "iCloud.brownk1.MovieCollection"
+    static let containerIdentifier = AppInfo.iCloudContainer ?? "iCloud.brownk1.MovieCollection"
     /// The private zone holding what the user shares with friends.
     static let sharedZoneName = "Shared"
 

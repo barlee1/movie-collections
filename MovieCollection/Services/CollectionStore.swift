@@ -14,10 +14,28 @@ final class CollectionStore {
     /// Held so the container (and its store) lives as long as this object.
     let container: ModelContainer
     let context: ModelContext
+    /// True when the shelf is kept in the user's private iCloud database
+    /// (see `makeAppContainer`), so it syncs across their devices.
+    let syncsWithICloud: Bool
 
-    init(container: ModelContainer) {
+    init(container: ModelContainer, syncsWithICloud: Bool = false) {
         self.container = container
         self.context = container.mainContext
+        self.syncsWithICloud = syncsWithICloud
+    }
+
+    /// The app's real store: synced with the user's private iCloud database
+    /// when `iCloudContainer` is set, otherwise (or if iCloud can't be set up,
+    /// say in a build signed by another team) only on this device.
+    static func makeAppContainer(iCloudContainer: String?) throws -> (container: ModelContainer, syncs: Bool) {
+        if let iCloudContainer {
+            do {
+                return (try makeContainer(cloudKitDatabase: .private(iCloudContainer)), true)
+            } catch {
+                print("iCloud sync is off; using the on-device store: \(error)")
+            }
+        }
+        return (try makeContainer(), false)
     }
 
     /// The versioned container every part of the app uses, so saved shelves
@@ -25,17 +43,19 @@ final class CollectionStore {
     /// - Parameters:
     ///   - inMemory: True for previews and tests, which need a throwaway store.
     ///   - url: A specific store file, for migration tests. Nil uses the app's usual store.
-    static func makeContainer(inMemory: Bool = false, url: URL? = nil) throws -> ModelContainer {
-        // The shelf stays on this phone. Without `.none`, SwiftData would try to
-        // sync it to iCloud because the app has CloudKit for Friends.
+    ///   - cloudKitDatabase: `.none` keeps the store on the device (previews, tests, and
+    ///     the fallback). The app passes its private iCloud database to sync.
+    static func makeContainer(
+        inMemory: Bool = false, url: URL? = nil, cloudKitDatabase: ModelConfiguration.CloudKitDatabase = .none
+    ) throws -> ModelContainer {
         let configuration =
             if let url {
-                ModelConfiguration(url: url, cloudKitDatabase: .none)
+                ModelConfiguration(url: url, cloudKitDatabase: cloudKitDatabase)
             } else {
-                ModelConfiguration(isStoredInMemoryOnly: inMemory, cloudKitDatabase: .none)
+                ModelConfiguration(isStoredInMemoryOnly: inMemory, cloudKitDatabase: cloudKitDatabase)
             }
         return try ModelContainer(
-            for: Schema(versionedSchema: SchemaV6.self),
+            for: Schema(versionedSchema: SchemaV7.self),
             migrationPlan: RewindClubMigrationPlan.self,
             configurations: configuration
         )

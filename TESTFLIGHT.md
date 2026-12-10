@@ -126,6 +126,16 @@ TestFlight builds expire after 90 days.
 
 **Sign-in for review:** no account is needed. Tell the reviewer: "No login required; Profile › Sign in only asks for a name."
 
+## iCloud sync (data version 7)
+
+The shelf now syncs to each person's private iCloud database (same container as Friends). Before the next TestFlight build:
+
+1. Run the app from Xcode on a device or simulator signed in to iCloud, and add a title. That creates the `CD_OwnedTitle` and other `CD_` record types in the **Development** environment (private database, zone `com.apple.coredata.cloudkit.zone`).
+2. In the CloudKit Console, **Deploy Schema Changes** to Production. Testers' shelves won't sync until this is done (they still save on the device).
+3. Raise the build number and upload.
+
+If a simulator ever stops at launch with "unknown model version", it has data from an unreleased draft of the schema. Delete the app from that simulator; real testers upgrade from version 6 normally.
+
 ## Testing Friends with one iPhone
 
 Friends needs two Apple Accounts, but not two iPhones:

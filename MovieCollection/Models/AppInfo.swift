@@ -44,6 +44,11 @@ nonisolated enum AppInfo {
     /// person is told how to remove the app from their Apple Account.
     static let appleRevocationURL: URL? = nil
 
+    /// The iCloud container the shelf syncs with (the same one Friends uses).
+    /// Set to nil to keep the shelf only on the device, for example when
+    /// building with another team that can't use this container.
+    static let iCloudContainer: String? = "iCloud.brownk1.MovieCollection"
+
     /// TMDB's required attribution wording.
     static let tmdbCredit = "This product uses the TMDB API but is not endorsed or certified by TMDB."
     static let tmdbURL = URL(string: "https://www.themoviedb.org")

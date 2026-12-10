@@ -54,6 +54,11 @@ struct TitleDetailView: View {
             .readableWidth(Theme.Layout.wideWidth)
         }
         .themedScreen()
+        .sheet(isPresented: $viewModel.isEditingNotes) {
+            if let title = viewModel.title {
+                TitleNotesSheet(titleName: title.title, notes: title.notes) { viewModel.saveNotes($0) }
+            }
+        }
         // Just the review: stars and a note.
         .sheet(isPresented: $viewModel.isWritingNote) {
             if let title = viewModel.title {
@@ -159,6 +164,7 @@ struct TitleDetailView: View {
                     hero(for: title)
                     place(for: title)
                     tags(for: title)
+                    notes(for: title)
                     about(for: title)
                 }
                 .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -170,6 +176,7 @@ struct TitleDetailView: View {
             people(for: title)
             place(for: title)
             tags(for: title)
+            notes(for: title)
             ownItAndPickAnother(for: title)
             about(for: title)
         }
@@ -575,6 +582,31 @@ struct TitleDetailView: View {
             }
             .accessibilityElement(children: .combine)
         }
+    }
+
+    /// The user's own notes about this title, like "Signed copy". Separate from the review.
+    private func notes(for title: OwnedTitle) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("Notes")
+                    .font(Theme.Fonts.body(16, weight: .bold))
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button(title.notes.isEmpty ? "Add a note" : "Edit") { viewModel.isEditingNotes = true }
+                    .font(Theme.Fonts.body(15, weight: .semibold))
+                    .foregroundStyle(Theme.Colors.link)
+                    .frame(minHeight: 44)
+                    .accessibilityLabel(title.notes.isEmpty ? "Add a note about this title" : "Edit notes")
+                    .accessibilityIdentifier("detail.notes")
+            }
+            if !title.notes.isEmpty {
+                Text(title.notes)
+                    .font(Theme.Fonts.body(16, relativeTo: .body))
+                    .lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .foregroundStyle(Theme.Colors.text)
     }
 
     // MARK: - Overview and details

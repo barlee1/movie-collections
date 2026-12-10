@@ -7,20 +7,26 @@
 //  A watch also records which family members were there, and whether the
 //  user was (a family member can watch something without them).
 //  Used in: OwnedTitle, CollectionStore, the detail screen's watch history.
-//  Part of SchemaV6 (see SchemaVersions.swift); the app uses the WatchEvent typealias.
+//  Part of SchemaV7 (see SchemaVersions.swift); the app uses the WatchEvent typealias.
 //
 
 import Foundation
 import SwiftData
 
-extension SchemaV6 {
+extension SchemaV7 {
     @Model
     final class WatchEvent {
-        var date: Date
-        var note: String
+        var date: Date = Date.now
+        var note: String = ""
         var ownedTitle: OwnedTitle?
         /// Family members who were there (the inverse lives on FamilyMember).
-        var viewers: [FamilyMember] = []
+        @Relationship(originalName: "viewers")
+        var storedViewers: [FamilyMember]? = []
+        /// `storedViewers`, never nil. (iCloud sync needs the stored relationship to be optional.)
+        var viewers: [FamilyMember] {
+            get { storedViewers ?? [] }
+            set { storedViewers = newValue }
+        }
         /// False for a watch only family members were at, logged from their row
         /// on the detail screen. It doesn't count toward the user's own watches.
         /// Added in version 6; older watches default to true.

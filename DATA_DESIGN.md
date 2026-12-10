@@ -1,6 +1,6 @@
 # Movie Library — Data Design
 
-Movie Library stores its data on the device with **SwiftData** (current schema: `SchemaV6`). Version 6 adds `WatchEvent.includesYou` (default `true`): a watch logged for a family member alone has it set to `false`, so it counts toward their history but not yours.
+Movie Library stores its data on the device with **SwiftData** (current schema: `SchemaV7`). Version 7 adds `OwnedTitle.notes` and makes the models iCloud-ready: every attribute has a default, and every to-many relationship is stored optional (for example `storedTags: [Tag]?`, renamed with `originalName` from `tags`) behind a non-optional computed property with the old name. The shelf syncs to each person's private CloudKit database. Version 6 adds `WatchEvent.includesYou` (default `true`): a watch logged for a family member alone has it set to `false`, so it counts toward their history but not yours.
 The user's profile and settings are saved in **UserDefaults**. The optional Friends feature
 keeps accounts, friendships, and shared items in **CloudKit's public database** (see
 [Friends data in CloudKit](#friends-data-in-cloudkit)). Catalog movies come from the

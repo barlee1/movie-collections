@@ -9,6 +9,7 @@
 //  Used in: MovieCollectionApp (injected into the environment), screen ViewModels.
 //
 
+import CoreData
 import Foundation
 import Observation
 import SwiftData
@@ -91,6 +92,13 @@ final class AppViewModel {
     static let ownItKey = "showsOwnItSuggestions"
     /// Set once the starter lists were made, so deleting them doesn't bring them back.
     static let starterListsKey = "addedStarterLists"
+
+    /// Listens for changes from the user's other devices (see `watchForICloudChanges`).
+    @ObservationIgnored private var iCloudChangesTask: Task<Void, Never>?
+    /// When changes last came in from iCloud this session, for Settings › Data.
+    private(set) var lastICloudSync: Date?
+    /// Whether the shelf syncs with the user's private iCloud database.
+    var syncsWithICloud: Bool { store.syncsWithICloud }
 
     /// Adds the sample shelf once the catalog loads. For previews and UI tests.
     @ObservationIgnored var loadsSampleShelfOnStart = false
@@ -257,10 +265,28 @@ final class AppViewModel {
                 try store.addStarterLists()
                 settings.set(true, forKey: Self.starterListsKey)
             }
+            // Another device's starter lists or tags may have synced in.
+            try store.mergeDuplicates()
             try reloadShelf()
             loadState = .ready
+            if store.syncsWithICloud { watchForICloudChanges() }
         } catch {
             loadState = .failed(error.localizedDescription)
+        }
+    }
+
+    /// Changes synced in from the user's other devices: tidy up duplicates and
+    /// refresh every screen. Changes come in bursts, so wait a moment first.
+    private func watchForICloudChanges() {
+        guard iCloudChangesTask == nil else { return }
+        iCloudChangesTask = Task { [weak self] in
+            for await _ in NotificationCenter.default.notifications(named: .NSPersistentStoreRemoteChange) {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self else { return }
+                _ = try? self.store.mergeDuplicates()
+                try? self.reloadShelf()
+                self.lastICloudSync = .now
+            }
         }
     }
 

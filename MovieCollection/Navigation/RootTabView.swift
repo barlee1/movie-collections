@@ -5,8 +5,11 @@
 //  Purpose: The app shell. Each tab keeps its own NavigationStack (so its
 //  screens and scroll position survive tab switches), the system tab bar is
 //  hidden, and the design's custom navBar sits at the bottom. On iPad (a
-//  window that's roomy both ways) a sidebar replaces the bottom bar and
-//  everything is drawn larger, two text sizes up from the person's setting.
+//  window that's roomy both ways) it's a NavigationSplitView instead: the
+//  sidebar, then the tab's screen, and for the Shelf a third column with the
+//  picked title's details. Narrow windows (Split View, Slide Over) switch
+//  back to the phone layout. Everything on iPad is drawn larger, two text
+//  sizes up from the person's setting.
 //  Used in: ContentView.
 //
 
@@ -18,6 +21,8 @@ struct RootTabView: View {
     /// Shared by the Tonight tab and the detail screen's "Pick another".
     @State private var tonight: TonightViewModel
     @State private var isKeyboardVisible = false
+    /// iPad: which split view columns show. Starts with all of them.
+    @State private var columnVisibility: NavigationSplitViewVisibility = .all
     /// Shared by shelf posters and the detail screen for the zoom transition.
     @Namespace private var cardZoomNamespace
 
@@ -37,35 +42,18 @@ struct RootTabView: View {
     }
 
     var body: some View {
-        @Bindable var router = router
-
-        // The bar is stacked under the tabs (not floated over them), so screen
-        // content, overlays, and bottom bars always end above it. On iPad the
-        // sidebar sits beside them instead. AnyLayout keeps the tabs (and their
-        // navigation) intact when a window is resized between the two.
-        let layout = usesWideLayout ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
-        layout {
+        Group {
             if usesWideLayout {
-                SideBar(selectedTab: router.selectedTab) { tab in
-                    router.select(tab)
-                }
+                splitView
+            } else {
+                phoneLayout
             }
-            TabView(selection: $router.selectedTab) {
-                ForEach(AppTab.allCases) { tab in
-                    NavigationStack(path: router.path(for: tab)) {
-                        rootScreen(for: tab)
-                            .navigationDestination(for: Route.self, destination: destination)
-                    }
-                    .toolbarVisibility(.hidden, for: .tabBar)
-                    .tag(tab)
-                }
-            }
-            // Hidden while typing so the keyboard gets the room, like most iOS apps.
-            if !usesWideLayout, !isKeyboardVisible {
-                navBar(selectedTab: router.selectedTab) { tab in
-                    router.select(tab)
-                }
-            }
+        }
+        .onChange(of: usesWideLayout, initial: true) { _, wide in
+            router.usesSplitDetail = wide && router.selectedTab == .shelf
+        }
+        .onChange(of: router.selectedTab) { _, tab in
+            router.usesSplitDetail = usesWideLayout && tab == .shelf
         }
         .environment(tonight)
         .environment(\.cardZoomNamespace, cardZoomNamespace)
@@ -81,6 +69,99 @@ struct RootTabView: View {
             for await _ in NotificationCenter.default.notifications(named: UIResponder.keyboardWillHideNotification).map({ _ in () }) {
                 isKeyboardVisible = false
             }
+        }
+    }
+
+    // MARK: - Layouts
+
+    /// iPhone (and narrow iPad windows): each tab's stack, with the bar stacked
+    /// under the tabs (not floated over them), so screen content, overlays, and
+    /// bottom bars always end above it.
+    private var phoneLayout: some View {
+        @Bindable var router = router
+        return VStack(spacing: 0) {
+            TabView(selection: $router.selectedTab) {
+                ForEach(AppTab.allCases) { tab in
+                    NavigationStack(path: router.path(for: tab)) {
+                        rootScreen(for: tab)
+                            .navigationDestination(for: Route.self, destination: destination)
+                    }
+                    .toolbarVisibility(.hidden, for: .tabBar)
+                    .tag(tab)
+                }
+            }
+            // Hidden while typing so the keyboard gets the room, like most iOS apps.
+            if !isKeyboardVisible {
+                navBar(selectedTab: router.selectedTab) { tab in
+                    router.select(tab)
+                }
+            }
+        }
+    }
+
+    /// iPad: a split view. The Shelf gets three columns (sidebar, shelf, and the
+    /// picked title); every other tab gets two (sidebar and the tab's screen).
+    @ViewBuilder
+    private var splitView: some View {
+        if router.selectedTab == .shelf {
+            NavigationSplitView(columnVisibility: $columnVisibility) {
+                sidebar
+            } content: {
+                tabStack(for: .shelf)
+                    // A narrower column, so the shelf uses its phone-sized posters (two across).
+                    .environment(\.usesWideLayout, false)
+                    .navigationSplitViewColumnWidth(min: 340, ideal: 460, max: 600)
+            } detail: {
+                splitDetail
+            }
+            .navigationSplitViewStyle(.balanced)
+        } else {
+            NavigationSplitView(columnVisibility: $columnVisibility) {
+                sidebar
+            } detail: {
+                tabStack(for: router.selectedTab)
+            }
+            .navigationSplitViewStyle(.balanced)
+        }
+    }
+
+    private var sidebar: some View {
+        SideBar(selectedTab: router.selectedTab) { tab in
+            router.select(tab)
+        }
+        .navigationSplitViewColumnWidth(SideBar.width)
+        .toolbarVisibility(.hidden, for: .navigationBar)
+    }
+
+    private func tabStack(for tab: AppTab) -> some View {
+        NavigationStack(path: router.path(for: tab)) {
+            rootScreen(for: tab)
+                .navigationDestination(for: Route.self, destination: destination)
+        }
+        .id(tab)
+    }
+
+    /// The split view's third column: the picked title, or a prompt to pick one.
+    private var splitDetail: some View {
+        NavigationStack(path: router.splitDetailPathBinding) {
+            Group {
+                if let id = router.splitDetailTitleID, appModel.title(with: id) != nil {
+                    TitleDetailView(titleID: id, fromTonight: false, appModel: appModel)
+                        .id(id)
+                        // It's the column's first screen, so there's nothing to go back to.
+                        .environment(\.hidesBackButton, true)
+                } else {
+                    ContentUnavailableView(
+                        "Pick a title",
+                        systemImage: "film",
+                        description: Text("Choose a movie or show on your shelf to see its details here.")
+                    )
+                    .foregroundStyle(Theme.Colors.text)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Theme.Colors.background.ignoresSafeArea())
+                }
+            }
+            .navigationDestination(for: Route.self, destination: destination)
         }
     }
 
@@ -134,6 +215,16 @@ struct RootTabView: View {
             ManageLocationsView()
         case .manageTags:
             ManageTagsView()
+        case .browse(let mode):
+            BrowseView(appModel: appModel, mode: mode)
+        case .browseGenre(let name):
+            BrowseGroupView(kind: .genre, name: name)
+        case .browseActor(let name):
+            BrowseGroupView(kind: .actor, name: name)
+        case .tag(let id):
+            TagDetailView(tagID: id)
+        case .acknowledgments:
+            AcknowledgmentsView()
         case .manageCustomFields:
             ManageCustomFieldsView()
         case .manageFamily:

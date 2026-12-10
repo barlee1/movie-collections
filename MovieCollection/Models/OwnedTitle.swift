@@ -7,34 +7,36 @@
 //  and hand-entered titles work the same way as catalog ones. Holds the
 //  title's watch history, where a disc physically is, and its tags.
 //  Used in: CollectionStore, shelf, detail, edit sheet, Tonight, profile.
-//  Part of SchemaV6 (see SchemaVersions.swift); the app uses the OwnedTitle typealias.
+//  Part of SchemaV7 (see SchemaVersions.swift); the app uses the OwnedTitle typealias.
 //
 
 import Foundation
 import SwiftData
 
-extension SchemaV6 {
+extension SchemaV7 {
     @Model
     final class OwnedTitle {
         /// The catalog Movie this came from, or nil if entered by hand.
         var catalogID: Int?
-        var title: String
-        var kind: TitleKind
-        var genres: [String]
-        var overview: String
+        var title: String = ""
+        var kind: TitleKind = TitleKind.movie
+        var genres: [String] = []
+        var overview: String = ""
         var year: Int?
         /// Runtime in minutes (per episode for TV shows).
         var runtime: Int?
         /// Director for movies, creators for TV shows.
-        var director: String
-        var cast: [String]
+        var director: String = ""
+        var cast: [String] = []
         var filmRating: FilmRating?
         var imdbID: String?
 
-        var format: MediaFormat
+        var format: MediaFormat = MediaFormat.dvd
         /// Where a Digital or Streaming title lives. Always nil for DVDs.
         var service: StreamingService?
-        var dateAdded: Date
+        var dateAdded: Date = Date.now
+        /// The user's own notes about this title, like "Signed copy" or "Watch with Dad". Added in version 7.
+        var notes: String = ""
 
         /// A single watched date waiting to become a watch event: version 1's
         /// `lastWatched`, or the date passed to `init`. CollectionStore turns it
@@ -47,8 +49,13 @@ extension SchemaV6 {
         var review: Review?
 
         /// Every time it's been watched. Deleting the title deletes its watches.
-        @Relationship(deleteRule: .cascade, inverse: \WatchEvent.ownedTitle)
-        var watches: [WatchEvent] = []
+        @Relationship(deleteRule: .cascade, originalName: "watches", inverse: \WatchEvent.ownedTitle)
+        var storedWatches: [WatchEvent]? = []
+        /// `storedWatches`, never nil. (iCloud sync needs the stored relationship to be optional.)
+        var watches: [WatchEvent] {
+            get { storedWatches ?? [] }
+            set { storedWatches = newValue }
+        }
 
         /// Where a DVD physically is, e.g. Shelf or Loaned out. Nil for digital and streaming.
         var storageLocation: StorageLocation?
@@ -61,11 +68,22 @@ extension SchemaV6 {
         /// A notification reminds the user that morning (see LoanReminders).
         var loanDueOn: Date?
 
-        var tags: [Tag] = []
+        @Relationship(originalName: "tags")
+        var storedTags: [Tag]? = []
+        /// `storedTags`, never nil. (iCloud sync needs the stored relationship to be optional.)
+        var tags: [Tag] {
+            get { storedTags ?? [] }
+            set { storedTags = newValue }
+        }
 
         /// Family members' ratings and "seen" marks. Deleting the title deletes these.
-        @Relationship(deleteRule: .cascade, inverse: \FamilyRating.ownedTitle)
-        var familyRatings: [FamilyRating] = []
+        @Relationship(deleteRule: .cascade, originalName: "familyRatings", inverse: \FamilyRating.ownedTitle)
+        var storedFamilyRatings: [FamilyRating]? = []
+        /// `storedFamilyRatings`, never nil. (iCloud sync needs the stored relationship to be optional.)
+        var familyRatings: [FamilyRating] {
+            get { storedFamilyRatings ?? [] }
+            set { storedFamilyRatings = newValue }
+        }
 
         /// TMDB's poster path, e.g. "/qJ2tW6WMUDux911r6m7haRef0WH.jpg". Empty
         /// once TMDB was asked and has no poster, so it isn't asked again.
@@ -74,12 +92,22 @@ extension SchemaV6 {
         @Attribute(.externalStorage) var customPoster: Data?
 
         /// Lists this title is on. Deleting the title keeps the entries as plain movies.
-        @Relationship(deleteRule: .nullify, inverse: \ListEntry.ownedTitle)
-        var listEntries: [ListEntry] = []
+        @Relationship(deleteRule: .nullify, originalName: "listEntries", inverse: \ListEntry.ownedTitle)
+        var storedListEntries: [ListEntry]? = []
+        /// `storedListEntries`, never nil. (iCloud sync needs the stored relationship to be optional.)
+        var listEntries: [ListEntry] {
+            get { storedListEntries ?? [] }
+            set { storedListEntries = newValue }
+        }
 
         /// Values for the user's custom fields. Deleting the title deletes these.
-        @Relationship(deleteRule: .cascade, inverse: \CustomFieldValue.ownedTitle)
-        var customValues: [CustomFieldValue] = []
+        @Relationship(deleteRule: .cascade, originalName: "customValues", inverse: \CustomFieldValue.ownedTitle)
+        var storedCustomValues: [CustomFieldValue]? = []
+        /// `storedCustomValues`, never nil. (iCloud sync needs the stored relationship to be optional.)
+        var customValues: [CustomFieldValue] {
+            get { storedCustomValues ?? [] }
+            set { storedCustomValues = newValue }
+        }
 
         init(
             catalogID: Int? = nil,

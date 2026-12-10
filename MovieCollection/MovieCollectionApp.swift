@@ -23,10 +23,16 @@ struct MovieCollectionApp: App {
         let isUITesting = arguments.contains("-UITesting")
         let startsWithSampleShelf = isUITesting && arguments.contains("-SampleShelf")
 
-        // The app can't work without its on-device store, so failing here is fatal.
+        // The shelf syncs with the user's private iCloud database (UI tests stay
+        // in memory). The app can't work without a store, so failing here is fatal.
         let container: ModelContainer
+        let syncsWithICloud: Bool
         do {
-            container = try CollectionStore.makeContainer(inMemory: isUITesting)
+            if isUITesting {
+                (container, syncsWithICloud) = (try CollectionStore.makeContainer(inMemory: true), false)
+            } else {
+                (container, syncsWithICloud) = try CollectionStore.makeAppContainer(iCloudContainer: AppInfo.iCloudContainer)
+            }
         } catch {
             fatalError("Could not create the collection store: \(error)")
         }
@@ -37,7 +43,7 @@ struct MovieCollectionApp: App {
             ? UserDefaults(suiteName: "MovieCollectionUITesting-\(UUID().uuidString)") ?? .standard
             : .standard
         let appModel = AppViewModel(
-            store: CollectionStore(container: container),
+            store: CollectionStore(container: container, syncsWithICloud: syncsWithICloud),
             // UI tests stay offline so their search results never change.
             remoteCatalog: isUITesting ? nil : TMDBClient.fromBundle(),
             settings: settings,
@@ -58,7 +64,7 @@ struct MovieCollectionApp: App {
                 : SocialViewModel(
                     service: CloudKitSocialService(),
                     settings: settings,
-                    appleRevoker: AppInfo.appleRevocationURL.map(AppleSignInRevoker.init(endpoint:))
+                    appleRevoker: AppInfo.appleRevocationURL.map { AppleSignInRevoker(endpoint: $0) }
                 )
         )
     }

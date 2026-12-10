@@ -275,6 +275,13 @@ final class TitleDetailViewModel {
 
     /// Shows the review-only note sheet.
     var isWritingNote = false
+    /// Shows the sheet for the user's own notes about the title.
+    var isEditingNotes = false
+
+    func saveNotes(_ notes: String) {
+        guard let title else { return }
+        appModel.setNotes(notes, on: title)
+    }
 
     /// The current review note, or empty.
     var reviewNote: String { title?.review?.text ?? "" }

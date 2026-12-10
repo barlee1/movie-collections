@@ -1,27 +1,29 @@
 # Movie Library Privacy Policy
 
-_Last updated: December 4, 2026_
+_Last updated: December 9, 2026_
 
 Movie Library helps you keep track of the movies and shows you own or stream, and what you thought of them. This policy explains what the app does with your information.
 
 ## The short version
 
-- Your shelf, reviews, family members, profile name, and photo are stored **on your device**.
+- Your shelf, reviews, and family members are stored on your device and **in your own private iCloud account**, so they sync between your iPhone and iPad. Only you can see them; we can't.
 - **Friends is optional.** If you set it up, your name, @handle, and what you choose to share are stored in Apple's iCloud so your friends can see them. Family information is never shared.
 - There are no ads, analytics, or tracking.
 - When you search for a movie, the search text is sent to The Movie Database (TMDB) to find matches.
 - When you scan a case's barcode, only the barcode number is sent to UPCitemdb to find the product name.
 
-## Information stored on your device
+## Information stored on your device and in your iCloud
 
-The app saves the following on your iPhone or iPad only:
+The app saves the following on your iPhone or iPad:
 
-- Your name and an optional profile photo that you choose.
-- The streaming services you select.
-- Your shelf: titles, formats, services, watch dates, ratings, reviews, posters you choose, your lists and their notes, and your custom fields.
-- Family members you add: their names, optional ages, who has seen which titles, and their ratings. Family information is never included in exports or shared, even if social features are added later.
+- Your name and an optional profile photo that you choose. (On this device only.)
+- The streaming services you select. (On this device only.)
+- Your shelf: titles, formats, services, watch dates, ratings, reviews, your notes, posters you choose, your lists and their notes, and your custom fields.
+- Family members you add: their names, optional ages, who has seen which titles, and their ratings. Family information is never included in exports or shared with friends.
 
-This information isn't sent to us or anyone else. Deleting the app deletes it.
+**iCloud sync.** If you're signed in to iCloud, your shelf and family members are also kept in your **private** iCloud database (Apple's CloudKit), so they appear on your other devices and come back if you reinstall the app. That database belongs to your Apple Account: Apple stores it under the [Apple privacy policy](https://www.apple.com/legal/privacy/), and neither we nor anyone else can read it. You can see its status in Settings › Data › iCloud sync. To stop syncing, turn off Movie Library under Settings › your name › iCloud. "Delete all data" removes your shelf from this device, your other devices, and iCloud.
+
+This information isn't sent to us or anyone else.
 
 ## Friends (optional)
 

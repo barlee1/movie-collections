@@ -12,6 +12,7 @@ import SwiftData
 import SwiftUI
 
 struct ShelfView: View {
+    @Environment(AppRouter.self) private var router
     @State private var viewModel: ShelfViewModel
 
     init(appModel: AppViewModel) {
@@ -47,6 +48,12 @@ struct ShelfView: View {
                         } label: {
                             Label("Search", systemImage: "magnifyingglass")
                         }
+                        Button {
+                            router.push(.browse())
+                        } label: {
+                            Label("Browse", systemImage: "books.vertical")
+                        }
+                        .accessibilityIdentifier("shelf.browse")
                         sortMenu
                         filterButton
                     }

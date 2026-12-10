@@ -3,8 +3,9 @@
 //  MovieCollection
 //
 //  Purpose: Settings › Tags: every tag with how many titles use it. Add a
-//  tag, or tap one to rename it, change its color, merge it into another
-//  tag, or delete it. Renaming a tag to another tag's name merges them.
+//  tag, or tap one to see its titles and rename it, change its color, merge
+//  it into another tag, or delete it (EditTagSheet). Renaming a tag to
+//  another tag's name merges them.
 //  Used in: RootTabView (Route.manageTags), opened from Settings.
 //
 
@@ -12,8 +13,8 @@ import SwiftUI
 
 struct ManageTagsView: View {
     @Environment(AppViewModel.self) private var appModel
+    @Environment(AppRouter.self) private var router
     @State private var newName = ""
-    @State private var editing: Tag?
 
     var body: some View {
         List {
@@ -38,7 +39,7 @@ struct ManageTagsView: View {
                 }
                 ForEach(appModel.tags) { tag in
                     Button {
-                        editing = tag
+                        router.push(.tag(tag.id))
                     } label: {
                         HStack {
                             UserTagChip(tag: tag)
@@ -55,7 +56,7 @@ struct ManageTagsView: View {
                         .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityHint("Rename, recolor, merge, or delete")
+                    .accessibilityHint("See its titles, and rename, recolor, or delete it")
                 }
             }
         }
@@ -66,9 +67,6 @@ struct ManageTagsView: View {
         .tint(Theme.Colors.action)
         .navigationTitle("Tags")
         .navigationBarTitleDisplayMode(.inline)
-        .sheet(item: $editing) { tag in
-            EditTagSheet(tag: tag)
-        }
     }
 
     private func add() {
@@ -77,7 +75,7 @@ struct ManageTagsView: View {
 }
 
 /// Rename, recolor, merge, or delete one tag.
-private struct EditTagSheet: View {
+struct EditTagSheet: View {
     let tag: Tag
     @Environment(AppViewModel.self) private var appModel
     @Environment(\.dismiss) private var dismiss

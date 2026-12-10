@@ -16,7 +16,7 @@ struct AddTitleView: View {
     @FocusState private var focusedField: Field?
 
     private enum Field: Hashable {
-        case title, year, runtime, director, cast, genres
+        case title, year, runtime, director, cast, genres, notes
     }
 
     /// - Parameter prefill: A catalog movie to fill the form with (from the cover scanner).
@@ -51,6 +51,7 @@ struct AddTitleView: View {
                 }
                 TagsField(tags: $viewModel.tags)
                 watchedSection
+                notesSection
             }
             .padding(.horizontal, Theme.Spacing.page)
             .padding(.top, 16)
@@ -231,6 +232,19 @@ struct AddTitleView: View {
             if viewModel.hasWatched {
                 DateRow(label: "Date", selection: $viewModel.lastWatched, latest: .now)
             }
+        }
+    }
+
+    private var notesSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionLabel(text: "Notes (optional)", size: 12)
+            TextField("Like \"Signed copy\" or \"Watch with Dad\"", text: $viewModel.notes, axis: .vertical)
+                .lineLimit(2...6)
+                .font(Theme.Fonts.body(16))
+                .padding(14)
+                .background(Theme.Colors.surface, in: .rect(cornerRadius: Theme.Radius.md))
+                .focused($focusedField, equals: .notes)
+                .accessibilityIdentifier("addTitle.notes")
         }
     }
 

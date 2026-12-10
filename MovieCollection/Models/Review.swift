@@ -4,19 +4,19 @@
 //
 //  Purpose: The user's own review of a title: a half-star rating, text, and date.
 //  Used in: OwnedTitle, CollectionStore, Reviews tab, edit sheet.
-//  Part of SchemaV6 (see SchemaVersions.swift); the app uses the Review typealias.
+//  Part of SchemaV7 (see SchemaVersions.swift); the app uses the Review typealias.
 //
 
 import Foundation
 import SwiftData
 
-extension SchemaV6 {
+extension SchemaV7 {
     @Model
     final class Review {
         /// Stars from 0.5 to 5 in half-star steps.
-        var rating: Double
-        var text: String
-        var date: Date
+        var rating: Double = 5.0
+        var text: String = ""
+        var date: Date = Date.now
         var ownedTitle: OwnedTitle?
 
         init(rating: Double, text: String, date: Date = .now) {

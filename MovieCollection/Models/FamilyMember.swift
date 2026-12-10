@@ -9,32 +9,42 @@
 //  Family data stays on this phone only and is never shared.
 //  Used in: CollectionStore, Settings › Family, the detail screen, the
 //  watch sheet, the Shelf's "Not seen by" filter, and Tonight's "Who's watching?".
-//  Part of SchemaV6 (see SchemaVersions.swift); the app uses the FamilyMember
+//  Part of SchemaV7 (see SchemaVersions.swift); the app uses the FamilyMember
 //  and FamilyRating typealiases.
 //
 
 import Foundation
 import SwiftData
 
-extension SchemaV6 {
+extension SchemaV7 {
     @Model
     final class FamilyMember {
-        var id: UUID
-        var name: String
+        var id: UUID = UUID()
+        var name: String = ""
         /// Age in years, if the user entered one. Used to suggest film ratings on Tonight.
         var age: Int?
         /// Which theme color the avatar circle uses; see `TagPalette`.
-        var colorIndex: Int
+        var colorIndex: Int = 0
         /// Position in lists, lowest first.
-        var sortOrder: Int
+        var sortOrder: Int = 0
 
         /// Their ratings and "seen it" marks. Deleting a member deletes these.
-        @Relationship(deleteRule: .cascade, inverse: \FamilyRating.member)
-        var ratings: [FamilyRating] = []
+        @Relationship(deleteRule: .cascade, originalName: "ratings", inverse: \FamilyRating.member)
+        var storedRatings: [FamilyRating]? = []
+        /// `storedRatings`, never nil. (iCloud sync needs the stored relationship to be optional.)
+        var ratings: [FamilyRating] {
+            get { storedRatings ?? [] }
+            set { storedRatings = newValue }
+        }
 
         /// Watches they were at. Deleting a member just takes them off these.
-        @Relationship(deleteRule: .nullify, inverse: \WatchEvent.viewers)
-        var watches: [WatchEvent] = []
+        @Relationship(deleteRule: .nullify, originalName: "watches", inverse: \WatchEvent.storedViewers)
+        var storedWatches: [WatchEvent]? = []
+        /// `storedWatches`, never nil. (iCloud sync needs the stored relationship to be optional.)
+        var watches: [WatchEvent] {
+            get { storedWatches ?? [] }
+            set { storedWatches = newValue }
+        }
 
         init(name: String, age: Int? = nil, colorIndex: Int = 0, sortOrder: Int = 0) {
             self.id = UUID()
@@ -57,7 +67,7 @@ extension SchemaV6 {
         /// Stars from 0.5 to 5 in half-star steps, or nil if they haven't rated it.
         var rating: Double?
         /// Checked "seen" on the detail screen, apart from any logged watch.
-        var markedSeen: Bool
+        var markedSeen: Bool = true
         var member: FamilyMember?
         var ownedTitle: OwnedTitle?
 
@@ -70,7 +80,7 @@ extension SchemaV6 {
 
 // MARK: - Who has seen what
 
-extension SchemaV6.OwnedTitle {
+extension SchemaV7.OwnedTitle {
     /// The member's rating and "seen" mark for this title, if there is one.
     func familyRecord(for member: FamilyMember) -> FamilyRating? {
         familyRatings.first { $0.member?.id == member.id }
@@ -97,7 +107,7 @@ extension SchemaV6.OwnedTitle {
     }
 }
 
-extension SchemaV6.FamilyMember {
+extension SchemaV7.FamilyMember {
     /// "S" for Sam: the letter in their avatar circle.
     var initial: String { name.trimmed.first.map { String($0).uppercased() } ?? "?" }
 
