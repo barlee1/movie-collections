@@ -183,7 +183,7 @@ struct ListDetailView: View {
                         .lineLimit(2)
                 }
                 if let title = entry.ownedTitle {
-                    TagView(text: title.format.locationLabel, style: title.format.tagStyle, systemImage: title.format.systemImage)
+                    TagView(text: title.locationLabel, style: title.format.tagStyle, systemImage: title.formatSystemImage)
                 } else {
                     Text("Not on your shelf")
                         .font(Theme.Fonts.body(12, relativeTo: .caption))

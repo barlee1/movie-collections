@@ -209,12 +209,19 @@ struct EditTitleView: View {
     private var formatPicker: some View {
         FlowLayout {
             ForEach(MediaFormat.allCases) { format in
-                ChipButton(label: format.rawValue, isOn: viewModel.format == format, size: .small) {
+                ChipButton(label: format.label, isOn: viewModel.format == format, size: .small) {
                     viewModel.format = format
                 }
             }
         }
         .padding(.vertical, 6)
+        if viewModel.format.isPhysical {
+            VStack(alignment: .leading, spacing: 10) {
+                SectionLabel(text: "Physical format", size: 12)
+                PhysicalMediaPicker(selection: $viewModel.physicalMedia)
+            }
+            .padding(.vertical, 6)
+        }
         if viewModel.format.needsService {
             VStack(alignment: .leading, spacing: 10) {
                 SectionLabel(text: viewModel.format == .streaming ? "Streaming on" : "Digital copy on", size: 12)

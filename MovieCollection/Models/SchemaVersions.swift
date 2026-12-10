@@ -9,10 +9,10 @@
 //  Used in: CollectionStore.makeContainer.
 //
 //  Adding a version later:
-//  1. Freeze the current models: copy them into a SchemaV7.swift frozen copy
-//     (like SchemaV1.swift through SchemaV6.swift), stored properties only.
-//  2. Make the changes in a new SchemaV8 and point the typealiases at it.
-//  3. Add SchemaV8 to `RewindClubMigrationPlan.schemas` and a stage to `stages`.
+//  1. Freeze the current models: copy them into a SchemaV8.swift frozen copy
+//     (like SchemaV1.swift through SchemaV7.swift), stored properties only.
+//  2. Make the changes in a new SchemaV9 and point the typealiases at it.
+//  3. Add SchemaV9 to `RewindClubMigrationPlan.schemas` and a stage to `stages`.
 //  Keep every new property defaulted or optional, and every relationship
 //  optional, or iCloud sync (CloudKit) will refuse to open the store.
 //
@@ -21,19 +21,20 @@ import Foundation
 import SwiftData
 
 /// The newest saved-data models. Update these when a new schema version is added.
-typealias OwnedTitle = SchemaV7.OwnedTitle
-typealias Review = SchemaV7.Review
-typealias WatchEvent = SchemaV7.WatchEvent
-typealias StorageLocation = SchemaV7.StorageLocation
-typealias Tag = SchemaV7.Tag
-typealias FamilyMember = SchemaV7.FamilyMember
-typealias FamilyRating = SchemaV7.FamilyRating
-typealias MovieList = SchemaV7.MovieList
-typealias ListEntry = SchemaV7.ListEntry
-typealias CustomField = SchemaV7.CustomField
-typealias CustomFieldValue = SchemaV7.CustomFieldValue
+typealias OwnedTitle = SchemaV8.OwnedTitle
+typealias Review = SchemaV8.Review
+typealias WatchEvent = SchemaV8.WatchEvent
+typealias StorageLocation = SchemaV8.StorageLocation
+typealias Tag = SchemaV8.Tag
+typealias FamilyMember = SchemaV8.FamilyMember
+typealias FamilyRating = SchemaV8.FamilyRating
+typealias MovieList = SchemaV8.MovieList
+typealias ListEntry = SchemaV8.ListEntry
+typealias CustomField = SchemaV8.CustomField
+typealias CustomFieldValue = SchemaV8.CustomFieldValue
 
-/// Version 7 adds `OwnedTitle.notes` and gives every property a default
+/// Version 8 adds `OwnedTitle.physicalMediaName` (DVD, Blu-ray, VHS, or Other).
+/// Version 7 added `OwnedTitle.notes` and gives every property a default
 /// value, which iCloud sync (CloudKit) requires.
 /// Version 6 added `WatchEvent.includesYou`, so family members can have watches
 /// the user wasn't at. Version 5 added posters (`OwnedTitle.posterPath` and
@@ -42,8 +43,8 @@ typealias CustomFieldValue = SchemaV7.CustomFieldValue
 /// The models live in OwnedTitle.swift, Review.swift, WatchEvent.swift,
 /// StorageLocation.swift, Tag.swift, FamilyMember.swift, MovieList.swift,
 /// and CustomField.swift.
-nonisolated enum SchemaV7: VersionedSchema {
-    static let versionIdentifier = Schema.Version(7, 0, 0)
+nonisolated enum SchemaV8: VersionedSchema {
+    static let versionIdentifier = Schema.Version(8, 0, 0)
 
     static var models: [any PersistentModel.Type] {
         [
@@ -57,7 +58,10 @@ nonisolated enum SchemaV7: VersionedSchema {
 /// How to upgrade saved data between schema versions, oldest first.
 nonisolated enum RewindClubMigrationPlan: SchemaMigrationPlan {
     static var schemas: [any VersionedSchema.Type] {
-        [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self, SchemaV5.self, SchemaV6.self, SchemaV7.self]
+        [
+            SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self, SchemaV5.self, SchemaV6.self, SchemaV7.self,
+            SchemaV8.self,
+        ]
     }
 
     /// Version 1 to 2 only adds tables and optional fields, and renames
@@ -78,6 +82,8 @@ nonisolated enum RewindClubMigrationPlan: SchemaMigrationPlan {
             .lightweight(fromVersion: SchemaV5.self, toVersion: SchemaV6.self),
             // Version 6 to 7 adds one String with a default; the other defaults don't change the data.
             .lightweight(fromVersion: SchemaV6.self, toVersion: SchemaV7.self),
+            // Version 7 to 8 adds one enum with a default, so every older disc is a DVD.
+            .lightweight(fromVersion: SchemaV7.self, toVersion: SchemaV8.self),
         ]
     }
 }

@@ -7,13 +7,13 @@
 //  A watch also records which family members were there, and whether the
 //  user was (a family member can watch something without them).
 //  Used in: OwnedTitle, CollectionStore, the detail screen's watch history.
-//  Part of SchemaV7 (see SchemaVersions.swift); the app uses the WatchEvent typealias.
+//  Part of SchemaV8 (see SchemaVersions.swift); the app uses the WatchEvent typealias.
 //
 
 import Foundation
 import SwiftData
 
-extension SchemaV7 {
+extension SchemaV8 {
     @Model
     final class WatchEvent {
         var date: Date = Date.now

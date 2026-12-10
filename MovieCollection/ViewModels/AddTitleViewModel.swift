@@ -37,6 +37,8 @@ final class AddTitleViewModel {
         }
     }
     /// Where a new disc goes. Nil means the Shelf.
+    /// DVD, Blu-ray, VHS, or Other, for a physical copy.
+    var physicalMedia: PhysicalMedia = .dvd
     var location: StorageLocation?
     var loanedTo = ""
     var loanedOn = Date.now
@@ -174,6 +176,7 @@ final class AddTitleViewModel {
             lastWatched: hasWatched ? lastWatched : nil
         )
         newTitle.notes = notes.trimmed
+        newTitle.physicalMedia = physicalMedia
         guard appModel.add(newTitle) else { return nil }
         // Saved on the Shelf by default; move it if somewhere else was picked.
         if format.isPhysical, let location, location !== newTitle.storageLocation {

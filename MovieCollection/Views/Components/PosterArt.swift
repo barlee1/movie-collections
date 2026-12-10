@@ -138,6 +138,8 @@ struct ShelfPosterCard: View {
     let format: MediaFormat
     let isWatched: Bool
     var poster: PosterSource = .none
+    /// e.g. "Blu-ray" or "VHS" for a physical copy. Defaults to the format's name.
+    var formatName: String? = nil
     /// Width ÷ height. The shelf grid uses 3:4.
     var aspectRatio: CGFloat = 3 / 4
     var titleSize: CGFloat = 20
@@ -164,7 +166,7 @@ struct ShelfPosterCard: View {
                 }
             }
             .overlay(alignment: .topLeading) {
-                FormatBadge(format: format).padding(10)
+                FormatBadge(format: format, name: formatName).padding(10)
             }
             .overlay(alignment: .topTrailing) {
                 if isWatched {
@@ -197,7 +199,7 @@ struct ShelfPosterCard: View {
     }
 
     private var accessibilityText: String {
-        var parts = [title, format.rawValue, meta]
+        var parts = [title, formatName ?? format.rawValue, meta]
         if isWatched { parts.append("Watched") }
         return parts.joined(separator: ", ")
     }

@@ -19,7 +19,7 @@ struct ShelfFilterSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    chipGroup("Format", options: MediaFormat.allCases, label: \.rawValue, selection: $viewModel.filters.formats)
+                    chipGroup("Format", options: MediaFormat.allCases, label: \.label, selection: $viewModel.filters.formats)
                     if !viewModel.serviceOptions.isEmpty {
                         chipGroup("Service", options: viewModel.serviceOptions, label: \.rawValue, selection: $viewModel.filters.services)
                     }

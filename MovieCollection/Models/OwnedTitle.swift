@@ -7,13 +7,13 @@
 //  and hand-entered titles work the same way as catalog ones. Holds the
 //  title's watch history, where a disc physically is, and its tags.
 //  Used in: CollectionStore, shelf, detail, edit sheet, Tonight, profile.
-//  Part of SchemaV7 (see SchemaVersions.swift); the app uses the OwnedTitle typealias.
+//  Part of SchemaV8 (see SchemaVersions.swift); the app uses the OwnedTitle typealias.
 //
 
 import Foundation
 import SwiftData
 
-extension SchemaV7 {
+extension SchemaV8 {
     @Model
     final class OwnedTitle {
         /// The catalog Movie this came from, or nil if entered by hand.
@@ -32,6 +32,10 @@ extension SchemaV7 {
         var imdbID: String?
 
         var format: MediaFormat = MediaFormat.dvd
+        /// Which kind of disc or tape a physical copy is ("DVD", "Blu-ray", "VHS", or
+        /// "Other"), saved as text. Added in version 8; older physical copies are DVDs.
+        /// Use `physicalMedia`.
+        var physicalMediaName: String = "DVD"
         /// Where a Digital or Streaming title lives. Always nil for DVDs.
         var service: StreamingService?
         var dateAdded: Date = Date.now
@@ -196,6 +200,23 @@ extension SchemaV7 {
 
         var watchCount: Int { max(yourWatches.count, legacyLastWatched == nil ? 0 : 1) }
         var isWatched: Bool { watchCount > 0 }
+
+        // MARK: Format
+
+        /// Which kind of physical copy it is. Only used when `format` is physical.
+        var physicalMedia: PhysicalMedia {
+            get { PhysicalMedia(rawValue: physicalMediaName) ?? .dvd }
+            set { physicalMediaName = newValue.rawValue }
+        }
+
+        /// What the user calls their copy: "Blu-ray" or "VHS" for a physical
+        /// copy, otherwise "Digital" or "Streaming".
+        var formatName: String { format.isPhysical ? physicalMedia.rawValue : format.rawValue }
+
+        /// The location tag, e.g. "Owned · Blu-ray" or "Streaming".
+        var locationLabel: String { format.isOwned ? "Owned · \(formatName)" : formatName }
+
+        var formatSystemImage: String { format.isPhysical ? physicalMedia.systemImage : format.systemImage }
 
         // MARK: Location
 

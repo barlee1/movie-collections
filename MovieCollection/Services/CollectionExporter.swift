@@ -32,7 +32,7 @@ enum CollectionExporter {
         let timesWatched: String = title.watchCount == 0 ? "" : String(title.watchCount)
         let myRating: String = title.review.map { $0.rating.starText } ?? ""
         let tags: String = title.sortedTags.map(\.name).joined(separator: ", ")
-        var fields: [String] = [title.title, title.year.map(String.init) ?? "", title.kind.rawValue, title.format.rawValue]
+        var fields: [String] = [title.title, title.year.map(String.init) ?? "", title.kind.rawValue, title.formatName]
         fields += [title.service?.rawValue ?? "", title.storageLocation?.name ?? "", title.filmRating?.rawValue ?? ""]
         fields += [watched, timesWatched, myRating, title.review?.text ?? "", tags]
         fields += [title.director, title.cast.joined(separator: ", "), title.genres.joined(separator: ", "), title.notes]

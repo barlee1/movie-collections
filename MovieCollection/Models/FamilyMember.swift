@@ -9,14 +9,14 @@
 //  Family data stays on this phone only and is never shared.
 //  Used in: CollectionStore, Settings › Family, the detail screen, the
 //  watch sheet, the Shelf's "Not seen by" filter, and Tonight's "Who's watching?".
-//  Part of SchemaV7 (see SchemaVersions.swift); the app uses the FamilyMember
+//  Part of SchemaV8 (see SchemaVersions.swift); the app uses the FamilyMember
 //  and FamilyRating typealiases.
 //
 
 import Foundation
 import SwiftData
 
-extension SchemaV7 {
+extension SchemaV8 {
     @Model
     final class FamilyMember {
         var id: UUID = UUID()
@@ -80,7 +80,7 @@ extension SchemaV7 {
 
 // MARK: - Who has seen what
 
-extension SchemaV7.OwnedTitle {
+extension SchemaV8.OwnedTitle {
     /// The member's rating and "seen" mark for this title, if there is one.
     func familyRecord(for member: FamilyMember) -> FamilyRating? {
         familyRatings.first { $0.member?.id == member.id }
@@ -107,7 +107,7 @@ extension SchemaV7.OwnedTitle {
     }
 }
 
-extension SchemaV7.FamilyMember {
+extension SchemaV8.FamilyMember {
     /// "S" for Sam: the letter in their avatar circle.
     var initial: String { name.trimmed.first.map { String($0).uppercased() } ?? "?" }
 

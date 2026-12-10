@@ -52,7 +52,7 @@ Get a free TMDB token at [themoviedb.org › Settings › API](https://www.themo
 ## Features
 
 **Your shelf**
-- A poster grid of everything you have (TMDB posters, or your own photo): DVD, digital, or streaming, with the service it's on.
+- A poster grid of everything you have (TMDB posters, or your own photo): physical (DVD, Blu-ray, VHS, or other), digital, or streaming, with the service it's on.
 - One search box across title, director, cast, genre, year, tags, your notes, and the overview, with suggestion tokens and All / Not watched / Watched scopes.
 - **Browse** by title (A to Z with a letter index), genre, actor, or tag.
 - Filters for format, service, film rating, location, tags, family, and your own custom fields; sort A to Z, by last watched, recently added, your rating, or a custom field.
@@ -96,7 +96,7 @@ supabase/                Sign in with Apple revoke function (server-side only)
 ### Architecture notes
 
 - **MVVM.** Views stay thin, and each screen's state and logic lives in its view model. `AppViewModel` is the one place that changes saved data. It saves through `CollectionStore`, then refreshes, so every screen updates.
-- **Versioned data.** SwiftData models are versioned (`SchemaV1` to `SchemaV7`) with a `SchemaMigrationPlan`, so updates upgrade an existing shelf instead of losing it. Version 7 added movie notes and made the models iCloud-ready. See `Models/SchemaVersions.swift`.
+- **Versioned data.** SwiftData models are versioned (`SchemaV1` to `SchemaV8`) with a `SchemaMigrationPlan`, so updates upgrade an existing shelf instead of losing it. Version 7 added movie notes and made the models iCloud-ready. See `Models/SchemaVersions.swift`.
 - **iCloud sync.** `CollectionStore.makeAppContainer` opens the store with the private CloudKit database, falling back to on-device only. `CollectionStore+Sync` merges duplicate starter lists, tags, and locations made on two devices.
 - **Swift concurrency.** Default MainActor isolation, async/await for network and CloudKit, and `@concurrent` work for loading the catalog and reading covers.
 

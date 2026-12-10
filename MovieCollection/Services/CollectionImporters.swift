@@ -59,7 +59,7 @@ nonisolated enum ImportParsing {
     static func format(_ text: String?) -> MediaFormat? {
         guard let text else { return nil }
         let key = TitleMatcher.normalize(text)
-        if ["dvd", "blu ray", "bluray", "4k", "physical", "disc"].contains(key) { return .dvd }
+        if PhysicalMedia.parse(text) != nil { return .dvd }
         if ["digital", "download", "owned digital"].contains(key) { return .digital }
         if ["streaming", "stream", "subscription"].contains(key) { return .streaming }
         return nil
@@ -82,6 +82,8 @@ nonisolated struct ImportedTitle: Identifiable, Hashable, Sendable {
     var locationName: String?
     /// Tag names; new ones become new tags.
     var tagNames: [String] = []
+    /// DVD, Blu-ray, VHS, or Other, for a physical copy.
+    var physicalMedia: PhysicalMedia = .dvd
     /// The user's own notes about the title.
     var notes: String = ""
     /// The catalog movie this row matched, used to fill in director, cast, and genres.
@@ -99,7 +101,7 @@ nonisolated enum SpreadsheetImporter {
     static let supportedColumns = [
         ("Title", "Required"),
         ("Year", "e.g. 2006"),
-        ("Format", "DVD, Digital, or Streaming"),
+        ("Format", "DVD, Blu-ray, VHS, Digital, or Streaming"),
         ("Service", "e.g. Netflix, Plex"),
         ("Rating", "e.g. PG-13"),
         ("Watched", "A date like 2024-09-25"),
@@ -158,6 +160,7 @@ nonisolated enum SpreadsheetImporter {
                     locationName: ImportParsing.value(record, ["where", "stored", "storage", "shelf location", "place"]),
                 tagNames: (ImportParsing.value(record, ["tags", "tag", "labels"]) ?? "")
                     .split(separator: ",").map { String($0).cleanedTagName }.filter { !$0.isEmpty },
+                physicalMedia: PhysicalMedia.parse(ImportParsing.value(record, ["format", "media", "copy"])) ?? .dvd,
                 notes: ImportParsing.value(record, ["notes", "note", "comments"]) ?? "",
                 catalogMatch: match,
                     isAlreadyOnShelf: shelf.contains { TitleMatcher.isSameTitle($0.title, year: $0.year, as: title, year: year) },
