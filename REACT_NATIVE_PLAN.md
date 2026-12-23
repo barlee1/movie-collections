@@ -6,6 +6,29 @@ The Swift app stays on `main` / `milestone-5-social` and keeps shipping to TestF
 
 ---
 
+## Confirmed choices (2026-12-22)
+
+- **Supabase** for accounts and sync (Postgres, Auth, Storage, Edge Functions).
+- **Sign-in options:** Sign in with Apple, **Google**, and email magic link.
+- **PowerSync free tier** for offline-first sync, moving to Pro ($49/month) only if the app outgrows it.
+
+### Free tier limits to plan around
+
+| Service | Limit on the free plan | What it means here |
+| --- | --- | --- |
+| PowerSync | 2 GB synced a month, 500 MB hosted data, **50 peak clients at once**, 2 instances | Fine for development and TestFlight-sized use. Shelves are small (text rows). Posters stay in Supabase Storage, outside sync. When the 50-client cap is hit, new devices get refused (HTTP 429), but devices already connected keep syncing. |
+| PowerSync | **Projects turn off after 1 week of no activity** | During slow weeks of development, reactivate it from the dashboard. Before launch, go to Pro, or keep it active with real users. |
+| Supabase | Free projects pause after 1 week of no activity, and have small database and storage quotas | Same as above. Go to Pro before a public launch. |
+
+Check [PowerSync pricing](https://powersync.com/pricing) and Supabase's pricing page again before launch, since these numbers change.
+
+### Google sign-in setup
+
+- In Google Cloud Console, make OAuth client ids for **iOS**, **Android** (package name + SHA-1 from EAS credentials), and **Web**.
+- On iOS and Android, use the native Google sign-in library (`@react-native-google-signin/google-signin`), then `supabase.auth.signInWithIdToken`. On web, use Supabase's OAuth redirect.
+- Native Google sign-in needs an Expo **development build**, not Expo Go.
+- Add Google to the privacy policy and the Play Store Data safety form.
+
 ## 1. Decisions
 
 | Area | Swift today | React Native choice | Why |
@@ -13,7 +36,7 @@ The Swift app stays on `main` / `milestone-5-social` and keeps shipping to TestF
 | Framework | SwiftUI | **Expo** (SDK latest) with **Expo Router**, TypeScript strict | One project builds iOS, Android, and web. File-based routes map onto the current tabs and stacks. Builds and store uploads through EAS. |
 | Web | none | **react-native-web** through Expo, static export | Same screens, served as a static site (GitHub Pages already hosts `docs/`, or Vercel/Netlify). |
 | Local data | SwiftData, `SchemaV1`–`V8` with a migration plan | **SQLite** (`expo-sqlite`, which also runs on web) + **Drizzle ORM** with Drizzle migrations | Typed schema and versioned migrations, so the idea behind `SchemaVersions.swift` carries over. |
-| Sync between devices | Private CloudKit database | **Supabase Postgres** + **PowerSync** (offline-first sync into the local SQLite) | CloudKit only works on Apple devices. Supabase is already in the repo (`supabase/functions`). PowerSync keeps the app working offline, like it does now. |
+| Sync between devices | Private CloudKit database | **Supabase Postgres** + **PowerSync** free tier (offline-first sync into the local SQLite) | CloudKit only works on Apple devices. Supabase is already in the repo (`supabase/functions`). PowerSync keeps the app working offline, like it does now. |
 | Accounts | Sign in with Apple (Friends only) | **Supabase Auth**: Sign in with Apple, Google, email magic link | Android and web users need a way in. Apple requires Sign in with Apple when other social logins are offered. |
 | Friends / social | CloudKit public database + shared zones | Postgres tables with **row-level security**, plus Supabase Realtime for the feed | Same features: @handles, requests, feed, Friends-only/Public, report, block, delete account. |
 | State | `@Observable` view models, `AppViewModel` | **Zustand** for app state, **TanStack Query** for network data (TMDB, UPCitemdb) | Keeps MVVM's split: screens stay thin, and logic lives in hooks and stores that can be tested. |
@@ -119,7 +142,7 @@ Each phase ends with something that runs on all three platforms.
 | Barcode scanning on web is patchy (Safari has no `BarcodeDetector`) | Typed barcode entry and title search always work. Scanning is a bonus on web. |
 | Losing current users' data in the switch | Section 4: JSON backup first, same bundle id, keep the Swift build available. |
 | Sync conflicts | Per-field timestamps, soft deletes, and tests with two simulated devices before release. |
-| Server costs (Supabase, PowerSync) | Both have free tiers that fit a small user base. Watch usage after launch. |
+| Server costs (Supabase, PowerSync) | Start on both free tiers (see "Free tier limits"). Move to paid plans before a public launch, because free projects turn off when inactive. |
 | Doing the work twice while both apps exist | Freeze new features in Swift once Phase 2 starts. Only bug fixes go there. |
 
 ## 7. Branches
