@@ -184,7 +184,7 @@ struct ProfileView: View {
         VStack(alignment: .leading, spacing: 2) {
             Text("\(count)")
                 .font(Theme.Fonts.heading(32, relativeTo: .largeTitle))
-                .foregroundStyle(Theme.Colors.secondary)
+                .foregroundStyle(Theme.Colors.statNumber)
                 .contentTransition(.numericText())
             Text(label)
                 .font(Theme.Fonts.body(14, relativeTo: .subheadline))

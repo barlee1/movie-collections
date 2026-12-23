@@ -67,7 +67,7 @@ struct TagView: View {
     private var foreground: Color {
         switch style {
         case .main: Theme.Colors.text
-        case .secondary: Theme.Colors.secondary
+        case .secondary: Theme.Colors.onTintSecondary
         case .neutral: Theme.Colors.text
         case .outline: Theme.Colors.action
         }

@@ -178,10 +178,10 @@ private struct ShelfContent: View {
                         title: title.title,
                         letter: title.posterLetter,
                         meta: ShelfViewModel.meta(for: title),
-                        format: title.format,
+                        format: title.bestCopy.format,
                         isWatched: title.isWatched,
                         poster: .of(title),
-                        formatName: title.formatName,
+                        formatName: title.copySummary,
                         titleSize: usesWideLayout ? 24 : 20
                     )
                 }

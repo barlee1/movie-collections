@@ -12,6 +12,39 @@ import Foundation
 // MARK: - Shared parsing helpers
 
 nonisolated enum ImportParsing {
+    /// Season numbers from a cell like "1-3, 5" or "Seasons 1–5". Text that
+    /// isn't a number or a range is ignored.
+    static func seasons(_ text: String?) -> [Int] {
+        guard let text else { return [] }
+        var seasons: Set<Int> = []
+        let pattern = #"(\d+)\s*(?:-|–|—|to)\s*(\d+)|(\d+)"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+        for match in regex.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+            func number(_ index: Int) -> Int? {
+                Range(match.range(at: index), in: text).flatMap { Int(text[$0]) }
+            }
+            if let first = number(1), let last = number(2), first <= last, last - first < 100 {
+                seasons.formUnion(first...last)
+            } else if let single = number(3) {
+                seasons.insert(single)
+            }
+        }
+        return seasons.sorted()
+    }
+
+    /// The other way: [1, 2, 3, 5] → "1-3, 5".
+    static func seasonsText(_ seasons: [Int]) -> String {
+        var runs: [(Int, Int)] = []
+        for number in Set(seasons).sorted() {
+            if let last = runs.last, last.1 + 1 == number {
+                runs[runs.count - 1].1 = number
+            } else {
+                runs.append((number, number))
+            }
+        }
+        return runs.map { $0.0 == $0.1 ? "\($0.0)" : "\($0.0)-\($0.1)" }.joined(separator: ", ")
+    }
+
 
     /// Finds a column by any of its accepted header names (case-insensitive).
     static func value(_ record: [String: String], _ names: [String]) -> String? {
@@ -23,6 +56,23 @@ nonisolated enum ImportParsing {
     }
 
     /// Dates as spreadsheets and Letterboxd write them.
+    /// A full date, a month ("2019-03", "Mar 2019"), or a year ("2019").
+    static func partialDate(_ text: String) -> (date: Date, precision: WatchDatePrecision)? {
+        if let day = date(text) { return (day, .day) }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        for format in ["yyyy-MM", "MMM yyyy", "MMMM yyyy", "M/yyyy"] {
+            formatter.dateFormat = format
+            if let month = formatter.date(from: text) { return (WatchDatePrecision.month.normalized(month), .month) }
+        }
+        if text.count == 4, let year = Int(text), (1900...Calendar.current.component(.year, from: .now)).contains(year),
+            let start = Calendar.current.date(from: DateComponents(year: year, month: 1, day: 1))
+        {
+            return (start, .year)
+        }
+        return nil
+    }
+
     static func date(_ text: String?) -> Date? {
         guard let text, !text.isEmpty else { return nil }
         let formatter = DateFormatter()
@@ -78,6 +128,9 @@ nonisolated struct ImportedTitle: Identifiable, Hashable, Sendable {
     var service: StreamingService?
     var filmRating: FilmRating?
     var lastWatched: Date?
+    /// How much of `lastWatched` the sheet gave: "2019" is a year, "2019-03"
+    /// a month, and "yes" or "x" an unknown date.
+    var watchedPrecision: WatchDatePrecision = .day
     /// Where a disc is, by location name (e.g. "Shelf" or "Basement"). New names become new locations.
     var locationName: String?
     /// Tag names; new ones become new tags.
@@ -86,6 +139,11 @@ nonisolated struct ImportedTitle: Identifiable, Hashable, Sendable {
     var physicalMedia: PhysicalMedia = .dvd
     /// The user's own notes about the title.
     var notes: String = ""
+    /// "Director's Cut", "Criterion", or "Steelbook", for this copy.
+    var edition: String = ""
+    /// For a show: the seasons owned, and the seasons watched.
+    var ownedSeasons: [Int] = []
+    var watchedSeasons: [Int] = []
     /// The catalog movie this row matched, used to fill in director, cast, and genres.
     var catalogMatch: Movie?
     /// Already on the user's shelf, so it's unchecked by default.
@@ -109,6 +167,9 @@ nonisolated enum SpreadsheetImporter {
         ("Where", "For discs, e.g. Shelf"),
         ("Tags", "Separated by commas"),
         ("Notes", "Your own notes"),
+        ("Edition", "Like Director's Cut or Steelbook. Two rows for one title become two copies"),
+        ("Owned Seasons", "For shows, like 1-5 or 1, 3"),
+        ("Seasons Watched", "For shows, like 1-3"),
         ("Your custom fields", "A column named like the field"),
     ]
 
@@ -119,7 +180,7 @@ nonisolated enum SpreadsheetImporter {
         "format", "media", "copy", "rating", "film rating", "mpaa", "certificate", "watched", "last watched",
         "date watched", "watched date", "where", "stored", "storage", "shelf location", "place", "tags", "tag",
         "labels", "times watched", "my rating", "review", "director", "cast", "genres", "notes", "note",
-        "comments",
+        "comments", "edition", "owned seasons", "seasons owned", "seasons watched", "watched seasons",
     ]
 
     struct Result: Sendable {
@@ -145,6 +206,7 @@ nonisolated enum SpreadsheetImporter {
             let service = ImportParsing.service(ImportParsing.value(record, ["service", "platform"]))
             let kindText = ImportParsing.value(record, ["type", "kind"]).map(TitleMatcher.normalize)
             let kind: TitleKind = ["tv", "tv show", "show", "series"].contains(kindText ?? "") ? .tvShow : .movie
+            let watched = watchedDate(ImportParsing.value(record, ["watched", "last watched", "date watched", "watched date"]))
 
             titles.append(
                 ImportedTitle(
@@ -156,12 +218,16 @@ nonisolated enum SpreadsheetImporter {
                     service: service,
                     filmRating: ImportParsing.value(record, ["rating", "film rating", "mpaa", "certificate"])
                         .flatMap { FilmRating(rawValue: $0.uppercased()) } ?? match?.filmRating,
-                    lastWatched: watchedDate(ImportParsing.value(record, ["watched", "last watched", "date watched", "watched date"])),
+                    lastWatched: watched?.date,
+                    watchedPrecision: watched?.precision ?? .day,
                     locationName: ImportParsing.value(record, ["where", "stored", "storage", "shelf location", "place"]),
                 tagNames: (ImportParsing.value(record, ["tags", "tag", "labels"]) ?? "")
                     .split(separator: ",").map { String($0).cleanedTagName }.filter { !$0.isEmpty },
                 physicalMedia: PhysicalMedia.parse(ImportParsing.value(record, ["format", "media", "copy"])) ?? .dvd,
                 notes: ImportParsing.value(record, ["notes", "note", "comments"]) ?? "",
+                edition: ImportParsing.value(record, ["edition"]) ?? "",
+                ownedSeasons: ImportParsing.seasons(ImportParsing.value(record, ["owned seasons", "seasons owned"])),
+                watchedSeasons: ImportParsing.seasons(ImportParsing.value(record, ["seasons watched", "watched seasons"])),
                 catalogMatch: match,
                     isAlreadyOnShelf: shelf.contains { TitleMatcher.isSameTitle($0.title, year: $0.year, as: title, year: year) },
                     otherCells: record.filter { !knownHeaders.contains($0.key.trimmed.lowercased()) && !$0.value.trimmed.isEmpty }
@@ -180,11 +246,12 @@ nonisolated enum SpreadsheetImporter {
         return .digital
     }
 
-    /// A date, or "yes"/"x"/"true" meaning watched at some point (recorded as today).
-    private static func watchedDate(_ text: String?) -> Date? {
-        guard let text else { return nil }
-        if let date = ImportParsing.date(text) { return date }
-        return ["yes", "y", "x", "true", "watched"].contains(text.lowercased()) ? .now : nil
+    /// A date (full, "2019-03", or "2019"), or "yes"/"x"/"true" meaning
+    /// watched at some point, on a date nobody wrote down.
+    static func watchedDate(_ text: String?) -> (date: Date, precision: WatchDatePrecision)? {
+        guard let text = text?.trimmed, !text.isEmpty else { return nil }
+        if let partial = ImportParsing.partialDate(text) { return partial }
+        return ["yes", "y", "x", "true", "watched"].contains(text.lowercased()) ? (.now, .unknown) : nil
     }
 }
 

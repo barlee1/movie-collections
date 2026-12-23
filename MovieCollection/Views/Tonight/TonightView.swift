@@ -200,17 +200,6 @@ struct TonightView: View {
                     }
                 }
             }
-            if let label = viewModel.ageSuggestionLabel {
-                ChipButton(label: label, isOn: viewModel.usesAgeSuggestion, size: .small) {
-                    viewModel.usesAgeSuggestion.toggle()
-                }
-                .accessibilityHint("Shows only titles with these film ratings")
-                if viewModel.usesAgeSuggestion {
-                    Text("Titles without a film rating are left out. Tap to turn this off.")
-                        .font(Theme.Fonts.body(13, relativeTo: .footnote))
-                        .foregroundStyle(Theme.Colors.textMuted)
-                }
-            }
         }
     }
 
@@ -327,10 +316,10 @@ private struct TonightResultsPanel: View {
                                     title: title.title,
                                     letter: title.posterLetter,
                                     meta: ShelfViewModel.meta(for: title),
-                                    format: title.format,
+                                    format: title.bestCopy.format,
                                     isWatched: title.isWatched,
                                     poster: .of(title),
-                                    formatName: title.formatName,
+                                    formatName: title.copySummary,
                                     titleSize: 17
                                 )
                             }

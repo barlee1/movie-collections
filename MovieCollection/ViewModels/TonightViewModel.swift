@@ -73,19 +73,11 @@ final class TonightViewModel {
     }
 
     /// Family members on the couch tonight (by `FamilyMember.id`).
-    var viewerIDs: Set<UUID> = [] {
-        // A new group gets a fresh age suggestion.
-        didSet { usesAgeSuggestion = true }
-    }
+    var viewerIDs: Set<UUID> = []
     /// Whether the user is on the couch too. Only counts while their profile
     /// is listed with the family (see `AppViewModel.familyYou`).
-    var includesYou = false {
-        didSet { usesAgeSuggestion = true }
-    }
+    var includesYou = false
     var viewerMode: ViewerMode = .noneSeen
-    /// Whether to follow the suggested film ratings for the youngest viewer.
-    /// Tapping the suggestion chip turns it off for this group.
-    var usesAgeSuggestion = true
 
     var moods: Set<Mood> = []
     var genres: Set<String> = []
@@ -150,28 +142,6 @@ final class TonightViewModel {
     /// How many people are picked, counting the user.
     var viewerCount: Int { viewers.count + (isYouWatching ? 1 : 0) }
 
-    /// The youngest viewer with an age, if any.
-    var youngestViewer: FamilyMember? {
-        viewers.filter { $0.age != nil }.min { ($0.age ?? 0) < ($1.age ?? 0) }
-    }
-
-    /// The suggested film ratings for the youngest viewer, if ages are
-    /// used and someone is under 17.
-    var ageSuggestion: (member: FamilyMember, summary: String, ratings: Set<FilmRating>)? {
-        guard appModel.suggestsRatingsFromAges,
-            let member = youngestViewer, let age = member.age,
-            let summary = FamilyAgeGuide.summary(forAge: age),
-            let ratings = FamilyAgeGuide.allowedRatings(forAge: age)
-        else { return nil }
-        return (member, summary, ratings)
-    }
-
-    /// e.g. "G and PG for Sam (8)"
-    var ageSuggestionLabel: String? {
-        guard let suggestion = ageSuggestion, let age = suggestion.member.age else { return nil }
-        return "\(suggestion.summary) for \(suggestion.member.name) (\(age))"
-    }
-
     private func fitsViewers(_ title: OwnedTitle) -> Bool {
         let watching = viewers
         let count = viewerCount
@@ -183,10 +153,8 @@ final class TonightViewModel {
         // At least half, so with two watching, one new to it is enough.
         case .mostHaventSeen: if unseen * 2 < count { return false }
         }
-        // Titles without a film rating are left out, since their fit is unknown.
-        if usesAgeSuggestion, let suggestion = ageSuggestion {
-            guard let rating = title.filmRating, suggestion.ratings.contains(rating) else { return false }
-        }
+        // Film ratings are the parents' call, made with the rating chips;
+        // ages don't filter anything.
         return true
     }
 
@@ -202,9 +170,9 @@ final class TonightViewModel {
         if !genres.isEmpty, genres.isDisjoint(with: title.genres) { return false }
         // Titles without a known runtime aren't ruled out.
         if let max = runtime.maxMinutes, let minutes = title.runtime, minutes > max { return false }
-        if let format, title.format != format { return false }
+        if let format, !title.hasCopy(in: format) { return false }
         switch seen {
-        case .notWatched: if title.isWatched { return false }
+        case .notWatched: if title.isFullyWatched { return false }
         case .rewatch: if !title.isWatched { return false }
         case .anything: break
         }

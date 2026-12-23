@@ -128,14 +128,16 @@ private enum PosterPalette {
 
 // MARK: - Shelf poster card
 
-/// The shelf grid card: poster art with a dark fade, the format badge,
-/// a check once watched, and the title and details along the bottom.
+/// The shelf grid card: poster art with a dark fade, the format badge, and
+/// the title and details along the bottom. Watched titles carry no mark on
+/// the poster (it read like a selection); the shelf's Watched filter shows them.
 struct ShelfPosterCard: View {
     let title: String
     let letter: String
     /// e.g. "2005 · PG-13 · Plex" or "1999 · 2/5"
     let meta: String
     let format: MediaFormat
+    /// Only read out by VoiceOver ("Watched"), never drawn on the poster.
     let isWatched: Bool
     var poster: PosterSource = .none
     /// e.g. "Blu-ray" or "VHS" for a physical copy. Defaults to the format's name.
@@ -168,11 +170,6 @@ struct ShelfPosterCard: View {
             .overlay(alignment: .topLeading) {
                 FormatBadge(format: format, name: formatName).padding(10)
             }
-            .overlay(alignment: .topTrailing) {
-                if isWatched {
-                    WatchedCheck().padding(10)
-                }
-            }
             .clipShape(.rect(cornerRadius: Theme.Radius.poster))
             .overlay {
                 RoundedRectangle(cornerRadius: Theme.Radius.poster)
@@ -202,18 +199,6 @@ struct ShelfPosterCard: View {
         var parts = [title, formatName ?? format.rawValue, meta]
         if isWatched { parts.append("Watched") }
         return parts.joined(separator: ", ")
-    }
-}
-
-/// The highlight-colored circle with a check, shown on watched titles.
-struct WatchedCheck: View {
-    var body: some View {
-        Image(systemName: "checkmark")
-            .font(.system(size: 13, weight: .heavy))
-            .foregroundStyle(Theme.Colors.onHighlight)
-            .frame(width: 30, height: 30)
-            .background(Theme.Colors.highlight, in: Circle())
-            .accessibilityHidden(true)
     }
 }
 

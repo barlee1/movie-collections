@@ -17,10 +17,10 @@ import Testing
 @MainActor
 struct ListTests {
 
-    @Test("Everyone starts with Want to watch and Watched")
+    @Test("Everyone starts with Want to watch; Watched is automatic")
     func starters() async throws {
         let appModel = try await TestSupport.makeAppModel()
-        #expect(appModel.lists.map(\.name) == ["Want to watch", "Watched"])
+        #expect(appModel.lists.map(\.name) == ["Want to watch"])
         #expect(appModel.lists.allSatisfy { $0.entries.isEmpty })
     }
 
@@ -86,7 +86,7 @@ struct ListTests {
         let apollo = try #require(appModel.titles.first { $0.title == "Apollo 13" })
         appModel.add(apollo, to: babe)
         #expect(appModel.deleteList(babe))
-        #expect(appModel.lists.count == 2)
+        #expect(appModel.lists.count == 1)
         #expect(appModel.titles.contains { $0 === apollo }, "Deleting a list leaves the shelf alone")
     }
 

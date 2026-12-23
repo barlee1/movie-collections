@@ -2,14 +2,12 @@
 //  ImportAndScanTests.swift
 //  MovieCollectionTests
 //
-//  Purpose: Title matching, the cover scanner (including a real on-device
-//  Vision read of a rendered cover), the spreadsheet and Letterboxd
-//  importers, and the watched progress count.
+//  Purpose: Title matching, ranking titles for scanned barcodes, the
+//  spreadsheet and Letterboxd importers, and the watched progress count.
 //
 
 import Foundation
 import SwiftData
-import SwiftUI
 import Testing
 
 @testable import MovieCollection
@@ -42,9 +40,10 @@ struct TitleMatchingTests {
     }
 }
 
-@Suite("Cover scanner")
+/// `CoverMatcher` ranks the movies a barcode's product name could be.
+@Suite("Title ranking")
 @MainActor
-struct CoverScannerTests {
+struct TitleRankingTests {
 
     private func catalog() async throws -> [Movie] {
         try await MovieCatalogService().loadMovies()
@@ -75,34 +74,6 @@ struct CoverScannerTests {
         #expect(
             CoverMatcher.rankMovies(for: lines, in: try await catalog()).first?.title
                 == "Harry Potter and the Prisoner of Azkaban")
-    }
-
-    @Test("Vision reads a rendered cover on device and it matches the catalog")
-    func readsRenderedCover() async throws {
-        let cover = VStack(spacing: 20) {
-            Text("CHRISTIAN BALE").font(.system(size: 16, weight: .semibold))
-            Text("BATMAN BEGINS")
-                .font(.system(size: 40, weight: .heavy))
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-        }
-        .foregroundStyle(.white)
-        .padding(30)
-        .frame(width: 360, height: 240)
-        .background(.black)
-
-        let renderer = ImageRenderer(content: cover)
-        renderer.scale = 3
-        let data = try #require(renderer.uiImage?.pngData())
-
-        let lines = try await CoverTextReader.lines(in: data)
-        #expect(lines.contains { $0.localizedCaseInsensitiveContains("batman begins") }, "Read: \(lines)")
-
-        let appModel = try await TestSupport.makeAppModel(seeded: false)
-        let scanner = CoverScanViewModel(appModel: appModel)
-        await scanner.read(imageData: data)
-        #expect(scanner.matches.first?.title == "Batman Begins")
-        #expect(scanner.hasScanned)
     }
 }
 

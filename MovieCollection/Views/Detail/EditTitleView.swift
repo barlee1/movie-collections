@@ -73,11 +73,19 @@ struct EditTitleView: View {
                 .padding(.vertical, 6)
             }
 
-            Section("How you have it") {
-                formatPicker
+            if viewModel.isOnShelf {
+                Section {
+                    formatPicker
+                } header: {
+                    Text(viewModel.title.hasSeveralCopies ? "First copy" : "How you have it")
+                } footer: {
+                    if viewModel.title.hasSeveralCopies {
+                        Text("Change the other copies from Copies on the title's screen.")
+                    }
+                }
             }
 
-            if viewModel.format.isPhysical {
+            if viewModel.isOnShelf, viewModel.format.isPhysical {
                 Section {
                     DiscLocationPicker(
                         locations: viewModel.locationOptions,
@@ -95,7 +103,7 @@ struct EditTitleView: View {
                     .padding(.vertical, 6)
             }
 
-            if !viewModel.customFields.isEmpty {
+            if viewModel.isOnShelf, !viewModel.customFields.isEmpty {
                 Section("Your fields") {
                     ForEach(viewModel.customFields) { field in
                         CustomFieldInput(
@@ -113,7 +121,7 @@ struct EditTitleView: View {
             }
 
             Section {
-                Button("Remove from shelf", role: .destructive) {
+                Button(viewModel.isOnShelf ? "Remove from shelf" : "Delete from your history", role: .destructive) {
                     isConfirmingRemove = true
                 }
                 .font(Theme.Fonts.body(16, weight: .semibold))
@@ -151,16 +159,40 @@ struct EditTitleView: View {
             Button("Keep Editing", role: .cancel) {}
         }
         .confirmationDialog(
-            "Remove \(viewModel.title.title) from your shelf?",
+            removeQuestion,
             isPresented: $isConfirmingRemove,
             titleVisibility: .visible
         ) {
-            Button("Remove", role: .destructive) {
-                if viewModel.removeFromShelf() { onRemoved() }
+            if viewModel.isOnShelf, viewModel.hasHistory {
+                // Keeps it in Watched and Reviewed, off the Shelf.
+                Button("Keep in My History") {
+                    if viewModel.removeFromShelf(keepingHistory: true) { onRemoved() }
+                }
+                Button("Delete Everything", role: .destructive) {
+                    if viewModel.removeFromShelf() { onRemoved() }
+                }
+            } else {
+                Button(viewModel.isOnShelf ? "Remove" : "Delete", role: .destructive) {
+                    if viewModel.removeFromShelf() { onRemoved() }
+                }
             }
         } message: {
-            Text("Your review of it will be deleted too.")
+            Text(removeMessage)
         }
+    }
+
+    private var removeQuestion: String {
+        viewModel.isOnShelf
+            ? "Remove \(viewModel.title.title) from your shelf?"
+            : "Delete \(viewModel.title.title) from your history?"
+    }
+
+    private var removeMessage: String {
+        if !viewModel.isOnShelf { return "Its watches and review will be deleted." }
+        if viewModel.hasHistory {
+            return "Keep it in your history to keep its watches and review in Watched and Reviewed."
+        }
+        return "It comes off your shelf."
     }
 
     // MARK: - Sections
@@ -219,6 +251,13 @@ struct EditTitleView: View {
             VStack(alignment: .leading, spacing: 10) {
                 SectionLabel(text: "Physical format", size: 12)
                 PhysicalMediaPicker(selection: $viewModel.physicalMedia)
+            }
+            .padding(.vertical, 6)
+        }
+        if viewModel.asksForSeasons {
+            VStack(alignment: .leading, spacing: 10) {
+                SectionLabel(text: "Seasons you own", size: 12)
+                OwnedSeasonsPicker(selection: $viewModel.ownedSeasons, allSeasons: viewModel.seasonNumbers)
             }
             .padding(.vertical, 6)
         }

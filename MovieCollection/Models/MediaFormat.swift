@@ -4,7 +4,7 @@
 //
 //  Purpose: How the user has a title (a physical copy, a digital copy they
 //  own, or through a streaming subscription), which kind of physical copy
-//  (DVD, Blu-ray, VHS, or Other), the service it lives on, and whether it's
+//  (DVD, Blu-ray, 4K, VHS, or Other), the service it lives on, and whether it's
 //  a movie or TV show.
 //  Used in: OwnedTitle, shelf badges, detail location tags, filters, forms.
 //
@@ -61,6 +61,7 @@ nonisolated enum MediaFormat: String, Codable, CaseIterable, Identifiable, Senda
 nonisolated enum PhysicalMedia: String, Codable, CaseIterable, Identifiable, Sendable {
     case dvd = "DVD"
     case bluRay = "Blu-ray"
+    case uhd4K = "4K"
     case vhs = "VHS"
     case other = "Other"
 
@@ -73,7 +74,8 @@ nonisolated enum PhysicalMedia: String, Codable, CaseIterable, Identifiable, Sen
         guard let text else { return nil }
         switch TitleMatcher.normalize(text) {
         case "dvd": return .dvd
-        case "blu ray", "bluray", "4k", "4k uhd", "uhd", "blu ray 4k": return .bluRay
+        case "blu ray", "bluray": return .bluRay
+        case "4k", "4k uhd", "uhd", "ultra hd", "4k ultra hd", "blu ray 4k", "4k blu ray": return .uhd4K
         case "vhs", "tape", "videotape", "video tape": return .vhs
         case "other", "laserdisc", "physical", "disc": return .other
         default: return nil

@@ -51,9 +51,9 @@ struct AddToListMenu<Label: View>: View {
     private func entry(in list: MovieList) -> ListEntry? {
         switch item {
         case .title(let title):
-            list.entries.first { $0.ownedTitle === title || ($0.catalogID != nil && $0.catalogID == title.catalogID) }
+            list.entries.first { $0.isFor(title) }
         case .movie(let movie):
-            list.entries.first { $0.catalogID == movie.id }
+            list.entries.first { $0.catalogKey == movie.key }
         }
     }
 

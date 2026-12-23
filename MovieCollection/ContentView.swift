@@ -44,7 +44,7 @@ struct ContentView: View {
             guard appModel.loadState == .ready, social.isReady else { return }
             try? await Task.sleep(for: .seconds(2))
             guard !Task.isCancelled else { return }
-            await social.publish(appModel.titles)
+            await social.publish(appModel.everyTitle)
         }
         // Titles matched to TMDB get their posters, including ones added before posters existed.
         .task(id: appModel.titles.count) {

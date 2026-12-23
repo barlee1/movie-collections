@@ -6,17 +6,17 @@
 //  name, an optional age, and an avatar color. A watch can record which
 //  members were there, and a `FamilyRating` holds one member's own stars
 //  for a title (or just that they've seen it, without a logged watch).
-//  Family data stays on this phone only and is never shared.
+//  Family data syncs through the user's own iCloud and is never shared.
 //  Used in: CollectionStore, Settings › Family, the detail screen, the
 //  watch sheet, the Shelf's "Not seen by" filter, and Tonight's "Who's watching?".
-//  Part of SchemaV8 (see SchemaVersions.swift); the app uses the FamilyMember
+//  Part of SchemaV9 (see SchemaVersions.swift); the app uses the FamilyMember
 //  and FamilyRating typealiases.
 //
 
 import Foundation
 import SwiftData
 
-extension SchemaV8 {
+extension SchemaV9 {
     @Model
     final class FamilyMember {
         var id: UUID = UUID()
@@ -25,11 +25,13 @@ extension SchemaV8 {
         var age: Int?
         /// Which theme color the avatar circle uses; see `TagPalette`.
         var colorIndex: Int = 0
+        /// A small square JPEG of the person, shown instead of their initial.
+        @Attribute(.externalStorage) var photo: Data?
         /// Position in lists, lowest first.
         var sortOrder: Int = 0
 
         /// Their ratings and "seen it" marks. Deleting a member deletes these.
-        @Relationship(deleteRule: .cascade, originalName: "ratings", inverse: \FamilyRating.member)
+        @Relationship(deleteRule: .cascade, inverse: \FamilyRating.member)
         var storedRatings: [FamilyRating]? = []
         /// `storedRatings`, never nil. (iCloud sync needs the stored relationship to be optional.)
         var ratings: [FamilyRating] {
@@ -38,7 +40,7 @@ extension SchemaV8 {
         }
 
         /// Watches they were at. Deleting a member just takes them off these.
-        @Relationship(deleteRule: .nullify, originalName: "watches", inverse: \WatchEvent.storedViewers)
+        @Relationship(deleteRule: .nullify, inverse: \WatchEvent.storedViewers)
         var storedWatches: [WatchEvent]? = []
         /// `storedWatches`, never nil. (iCloud sync needs the stored relationship to be optional.)
         var watches: [WatchEvent] {
@@ -80,7 +82,7 @@ extension SchemaV8 {
 
 // MARK: - Who has seen what
 
-extension SchemaV8.OwnedTitle {
+extension SchemaV9.OwnedTitle {
     /// The member's rating and "seen" mark for this title, if there is one.
     func familyRecord(for member: FamilyMember) -> FamilyRating? {
         familyRatings.first { $0.member?.id == member.id }
@@ -91,9 +93,15 @@ extension SchemaV8.OwnedTitle {
         watches.filter { watch in watch.viewers.contains { $0.id == member.id } }
     }
 
-    /// Their most recent logged watch, or nil if none is logged.
+    /// Their most recent watch with a known date, or nil if none is logged
+    /// or none has a date.
     func lastWatched(by member: FamilyMember) -> Date? {
-        watches(seenBy: member).map(\.date).max()
+        lastDatedWatch(by: member)?.date
+    }
+
+    /// Their most recent watch with a known date, for "2019" or "Mar 2019".
+    func lastDatedWatch(by member: FamilyMember) -> WatchEvent? {
+        watches(seenBy: member).filter(\.isDateKnown).max { $0.date < $1.date }
     }
 
     /// Whether they were at a watch, checked it as seen, or rated it.
@@ -107,36 +115,10 @@ extension SchemaV8.OwnedTitle {
     }
 }
 
-extension SchemaV8.FamilyMember {
+extension SchemaV9.FamilyMember {
     /// "S" for Sam: the letter in their avatar circle.
     var initial: String { name.trimmed.first.map { String($0).uppercased() } ?? "?" }
 
     /// e.g. "Sam, 8" or "Sam"
     var nameWithAge: String { age.map { "\(name), \($0)" } ?? name }
-}
-
-// MARK: - Age-based film rating suggestions
-
-/// Suggests which film ratings fit the youngest person watching.
-nonisolated enum FamilyAgeGuide {
-    /// The oldest age that still gets a suggestion. 17 and up can watch anything.
-    static let adultAge = 17
-
-    /// Ratings that fit someone this age, or nil if anything goes.
-    static func allowedRatings(forAge age: Int) -> Set<FilmRating>? {
-        switch age {
-        case ..<13: [.g, .pg, .tvY, .tvG, .tvPG]
-        case ..<adultAge: [.g, .pg, .pg13, .tvY, .tvG, .tvPG, .tv14]
-        default: nil
-        }
-    }
-
-    /// Short chip text for the suggestion, e.g. "G and PG" or "Up to PG-13".
-    static func summary(forAge age: Int) -> String? {
-        switch age {
-        case ..<13: "G and PG"
-        case ..<adultAge: "Up to PG-13"
-        default: nil
-        }
-    }
 }

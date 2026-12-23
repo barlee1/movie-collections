@@ -288,7 +288,7 @@ private struct SignInCard: View {
                 bullet("Friends are two-way: you send a request, and they accept.")
                 bullet("Share your reviews, your shelf, and what you've watched. Each has its own switch in Settings.")
                 bullet("Your account starts as Friends only, so only friends see what you share.")
-                bullet("Family members and their ratings stay on this phone.")
+                bullet("Family members, their photos, and their ratings are never shared.")
             }
             .font(Theme.Fonts.body(14, relativeTo: .subheadline))
 

@@ -9,6 +9,7 @@
 
 import Foundation
 import Testing
+import UIKit
 
 @testable import MovieCollection
 
@@ -190,6 +191,28 @@ struct FamilyTests {
         #expect(appModel.names(notSeen: apollo) == ["Ella Lauren", "Riley"])
     }
 
+    @Test("A family member's photo is shrunk to a square, saved, replaced, and removed")
+    func photo() async throws {
+        let appModel = try await TestSupport.makeAppModel()
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 1200, height: 800))
+        let wide = renderer.jpegData(withCompressionQuality: 0.9) { context in
+            UIColor.systemTeal.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 1200, height: 800))
+        }
+        let prepared = try #require(ProfilePhoto.prepared(from: wide))
+        let image = try #require(UIImage(data: prepared))
+        #expect(image.size.width == image.size.height, "Cropped to a square")
+        #expect(image.size.width <= ProfilePhoto.maxDimension)
+
+        let sam = try #require(appModel.addFamilyMember(named: "Sam", age: 8, colorIndex: 0, photo: prepared))
+        #expect(sam.photo == prepared)
+
+        #expect(appModel.updateFamilyMember(sam, name: "Sam", age: 8, colorIndex: 0, photo: nil))
+        #expect(sam.photo == nil, "Remove photo clears it")
+        #expect(appModel.updateFamilyMember(sam, name: "Sammy", age: 9, colorIndex: 2, photo: prepared))
+        #expect(sam.photo == prepared && sam.name == "Sammy")
+    }
+
     @Test("The shelf's Not seen by hides titles any picked member has seen")
     func notSeenByFilter() async throws {
         let appModel = try await TestSupport.makeAppModel()
@@ -203,24 +226,22 @@ struct FamilyTests {
         #expect(!shelf.visibleTitles.contains { $0 === apollo })
     }
 
-    @Test("Ages suggest film ratings for the youngest viewer on Tonight")
-    func ageSuggestions() async throws {
-        #expect(FamilyAgeGuide.allowedRatings(forAge: 8) == [.g, .pg, .tvY, .tvG, .tvPG])
-        #expect(FamilyAgeGuide.allowedRatings(forAge: 14)?.contains(.pg13) == true)
-        #expect(FamilyAgeGuide.allowedRatings(forAge: 17) == nil, "Adults get no limit")
-
+    @Test("Ages don't filter Tonight; film ratings are the parents' choice")
+    func agesDontFilter() async throws {
         let appModel = try await TestSupport.makeAppModel()
         let sam = try #require(appModel.addFamilyMember(named: "Sam", age: 8, colorIndex: 0))
-        let riley = try #require(appModel.addFamilyMember(named: "Riley", age: 14, colorIndex: 1))
         let tonight = TonightViewModel(appModel: appModel)
         tonight.seen = .anything
-        tonight.viewerIDs = [sam.id, riley.id]
-        #expect(tonight.ageSuggestionLabel == "G and PG for Sam (8)")
-        #expect(!tonight.matches.isEmpty)
-        #expect(tonight.matches.allSatisfy { title in title.filmRating.map { [.g, .pg, .tvY, .tvG, .tvPG].contains($0) } ?? false })
+        let everyone = tonight.matches.count
 
-        appModel.suggestsRatingsFromAges = false
-        #expect(tonight.ageSuggestion == nil)
+        // Sam hasn't seen anything, so picking Sam leaves every title in.
+        tonight.viewerIDs = [sam.id]
+        #expect(tonight.matches.count == everyone)
+        #expect(tonight.matches.contains { $0.filmRating == .r || $0.filmRating == .pg13 })
+
+        // Parents narrow it themselves with the rating chips.
+        tonight.ratings = [.g, .pg]
+        #expect(tonight.matches.allSatisfy { [.g, .pg].contains($0.filmRating) })
     }
 
     @Test("Removing a member removes their ratings but keeps the watches")

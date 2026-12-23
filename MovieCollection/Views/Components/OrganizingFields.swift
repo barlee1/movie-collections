@@ -130,7 +130,7 @@ struct TagsField: View {
 
 // MARK: - Physical format
 
-/// Chips for which kind of physical copy: DVD, Blu-ray, VHS, or Other.
+/// Chips for which kind of physical copy: DVD, Blu-ray, 4K, VHS, or Other.
 struct PhysicalMediaPicker: View {
     @Binding var selection: PhysicalMedia
 

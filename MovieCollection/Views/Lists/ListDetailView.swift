@@ -93,7 +93,7 @@ struct ListDetailView: View {
         .sheet(item: $openEntry) { entry in
             ListEntrySheet(entry: entry) { movie in
                 appModel.remember(movie)
-                router.push(.addTitle(prefillMovieID: movie.id))
+                router.push(.addTitle(prefill: movie.key))
             }
         }
         .confirmationDialog("Delete \(list.name)?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
@@ -182,7 +182,7 @@ struct ListDetailView: View {
                         .foregroundStyle(Theme.Colors.textMuted)
                         .lineLimit(2)
                 }
-                if let title = entry.ownedTitle {
+                if let title = entry.ownedTitle, title.isOnShelf {
                     TagView(text: title.locationLabel, style: title.format.tagStyle, systemImage: title.formatSystemImage)
                 } else {
                     Text("Not on your shelf")
@@ -289,10 +289,10 @@ private struct ListEntrySheet: View {
     /// The catalog movie, from this session's lookups or a snapshot of the entry.
     private var movie: Movie? {
         guard let id = entry.catalogID else { return nil }
-        return appModel.movie(withID: id)
+        return appModel.movie(withID: id, kind: entry.kind)
             ?? Movie(
                 id: id, imdbID: nil, title: entry.title, genres: [], overview: "", year: entry.year, runtime: nil,
-                director: "", cast: [], filmRating: nil, isSummary: true, posterPath: entry.posterPath)
+                director: "", cast: [], filmRating: nil, isSummary: true, posterPath: entry.posterPath, kind: entry.kind)
     }
 }
 
@@ -323,11 +323,11 @@ private struct AddMoviesToListSheet: View {
                     }
                 }
                 if !catalogMatches.isEmpty {
-                    Section("Other movies") {
-                        ForEach(catalogMatches) { movie in
+                    Section("Other movies and shows") {
+                        ForEach(catalogMatches, id: \.key) { movie in
                             row(
-                                name: movie.title, year: movie.year, source: .of(movie),
-                                isAdded: list.entries.contains { $0.catalogID == movie.id }
+                                name: movie.title, year: movie.year, tag: movie.kindTag, source: .of(movie),
+                                isAdded: list.entries.contains { $0.catalogKey == movie.key }
                             ) {
                                 appModel.remember(movie)
                                 appModel.add(movie, to: list)
@@ -342,7 +342,7 @@ private struct AddMoviesToListSheet: View {
             }
             .scrollContentBackground(.hidden)
             .background(Theme.Colors.background.ignoresSafeArea())
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search movies")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search movies and shows")
             .task(id: query) {
                 // A short pause so each keystroke doesn't start a search.
                 try? await Task.sleep(for: .milliseconds(300))
@@ -368,10 +368,12 @@ private struct AddMoviesToListSheet: View {
 
     /// Catalog results that aren't already on the shelf (those are listed above).
     private var catalogMatches: [Movie] {
-        catalogResults.filter { !appModel.isOnShelf(catalogID: $0.id) }
+        catalogResults.filter { !appModel.isOnShelf(catalogID: $0.id, kind: $0.kind) }
     }
 
-    private func row(name: String, year: Int?, source: PosterSource, isAdded: Bool, add: @escaping () -> Void) -> some View {
+    private func row(
+        name: String, year: Int?, tag: String? = nil, source: PosterSource, isAdded: Bool, add: @escaping () -> Void
+    ) -> some View {
         HStack(spacing: 12) {
             PosterArt(title: name, letter: TitleDisplay.posterLetter(for: name), source: source)
                 .frame(width: 34, height: 48)
@@ -379,8 +381,9 @@ private struct AddMoviesToListSheet: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(name)
                     .font(Theme.Fonts.body(16, weight: .semibold))
-                if let year {
-                    Text(String(year))
+                let detail = [tag, year.map(String.init)].compactMap { $0 }.joined(separator: " · ")
+                if !detail.isEmpty {
+                    Text(detail)
                         .font(Theme.Fonts.body(13, relativeTo: .footnote))
                         .foregroundStyle(Theme.Colors.textMuted)
                 }

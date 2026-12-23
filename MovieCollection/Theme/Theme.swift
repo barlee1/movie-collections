@@ -79,6 +79,14 @@ enum Theme {
         static let tintMain = adaptive(lighten(main2, 0.72), darken(main2, 0.62))
         /// Light green fills: profile stat cards, the family box, streaming tags.
         static let tintSecondary = adaptive(lighten(secondary, 0.86), darken(secondary, 0.25))
+        /// Big numbers on `tintSecondary` cards (the Profile stats). Dark green in
+        /// light mode (7.8:1); the palette's yellow in dark mode (8.3:1), since the
+        /// green on the darkened green card was only 1.3:1. Yellow on dark green
+        /// differs in lightness, not just hue, so it reads with color blindness too.
+        static let statNumber = adaptive(secondary, accent)
+        /// Text and icons on `tintSecondary` (like the green tags). Same green in
+        /// light mode (7.8:1); a pale green in dark mode (8.3:1) instead of 1.3:1.
+        static let onTintSecondary = adaptive(secondary, lighten(secondary, 0.75))
         /// Near-white fills: neutral tags.
         static let tintNeutral = adaptive(lighten(main, 0.94), darken(secondary2, 0.22))
 

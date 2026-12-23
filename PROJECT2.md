@@ -17,8 +17,8 @@ This roadmap maps Movie Library to the **Project 2 rubric** (35 points). Most of
 | 6 | Search by keyword or tag | 2 | ✅ Done | Shelf search covers title, director, cast, genre, year, tags, notes, and overview keywords, with tag and cast tokens. |
 | 7 | Create, delete, and update tags | 2 | ✅ Done | Settings › Tags (add) and each tag's screen › Edit (rename, recolor, merge, delete). Also from a movie's tag chips. |
 | 8 | Change a movie's tags, and a tag's movies | 2 | ✅ Done | Movie › tag chips or Edit; **and** Browse › Tag (or Settings › Tags) › a tag › "Add or remove titles", or swipe to remove. |
-| 9 | Add a movie to watched, and remove it | 2 | ✅ Done | The watched check on the detail screen (tap again to un-add), the Watched filter, and the "Watched" list. |
-| 10 | Create a new movie | 2 | ✅ Done | Add tab: type it in (with notes), scan a case, or import. |
+| 9 | Add a movie to watched, and remove it | 2 | ✅ Done | The watched check on the detail screen (tap again to un-add; it then asks when, or "Don't know"), "Just mark watched" for movies you don't own, the Watched filter, and the automatic **Watched** list at the top of Lists (`SmartListView`), which fills and empties itself. |
+| 10 | Create a new movie | 2 | ✅ Done | Add tab: type it in (with notes), scan barcodes, or import. |
 | 11 | Edit all aspects of a movie | 2 | ✅ Done | Edit: title, type, year, runtime, director, cast, genres, overview, notes, film rating, format, service, location, loan, tags, custom fields, review. Poster from the poster's menu. |
 | 12 | Uses SwiftData | 2 | ✅ Done | Versioned schemas V1 to V7 with a migration plan, synced through CloudKit. |
 | 13 | iPad split view that adapts to sizes | 2 | ✅ Done | `NavigationSplitView` (`Navigation/RootTabView.swift`): sidebar, shelf, and the picked title side by side; two columns on other tabs. Narrow windows switch to the phone layout. |
@@ -212,7 +212,7 @@ Rewrite `README.md` so a grader can run the app without asking anything. It shou
 These go well past the rubric. List them in the "Other excellent extras" row:
 
 - **Friends on CloudKit:** private sharing with `CKShare`, friend requests, a feed, block and report, and Sign in with Apple, with account deletion and token revocation.
-- **Many ways to add movies:** barcode scanning (VisionKit and UPCitemdb), on-device cover text reading (Vision), live TMDB search, spreadsheet import and export, and Letterboxd import.
+- **Many ways to add movies:** barcode scanning (VisionKit and UPCitemdb) with an Add or Cancel pop-up for scanning case after case, live TMDB search, spreadsheet import and export, and Letterboxd import.
 - **Data that lasts:** six versioned SwiftData schemas with tested migrations.
 - **Accessibility:** WCAG AA contrast in light and dark mode, Dynamic Type, and VoiceOver labels.
 - **Tests:** over 200 unit and UI tests (Swift Testing and XCUITest).

@@ -71,7 +71,7 @@ extension CollectionStore {
                 for entry in extra.entries {
                     let isAlreadyThere = keeper.entries.contains {
                         ($0.ownedTitle != nil && $0.ownedTitle === entry.ownedTitle)
-                            || ($0.catalogID != nil && $0.catalogID == entry.catalogID)
+                            || ($0.catalogKey != nil && $0.catalogKey == entry.catalogKey)
                     }
                     if isAlreadyThere {
                         context.delete(entry)

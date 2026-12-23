@@ -236,7 +236,7 @@ struct SettingsView: View {
                 detail: appModel.hasFamily ? appModel.familyMembers.map(\.name).joined(separator: ", ") : "None yet",
                 systemImage: "person.2"
             ) { router.push(.manageFamily) }
-            Text("Who has seen what, their own ratings, and Tonight's \"Who's watching?\". Stays on this phone.")
+            Text("Who has seen what, their own ratings, and Tonight's \"Who's watching?\". Kept in your iCloud, never shared.")
                 .font(Theme.Fonts.body(13, relativeTo: .footnote))
                 .foregroundStyle(Theme.Colors.textMuted)
                 .padding(.top, 4)
@@ -253,9 +253,12 @@ struct SettingsView: View {
                 systemImage: "list.bullet.rectangle.portrait"
             ) { router.push(.manageCustomFields) }
             if !appModel.loanedOutTitles.isEmpty {
-                Text("Loaned out: " + appModel.loanedOutTitles.map { title in
-                    let details = [title.loanedTo, title.loanDueOn.map { "due \($0.displayText)" }].compactMap { $0 }
-                    return details.isEmpty ? title.title : "\(title.title) (\(details.joined(separator: ", ")))"
+                Text("Loaned out: " + appModel.loanedOutTitles.flatMap { title in
+                    title.loanedCopies.map { copy in
+                        let name = title.hasSeveralCopies ? "\(title.title) on \(copy.formatName)" : title.title
+                        let details = [copy.loanedTo, copy.loanDueOn.map { "due \($0.displayText)" }].compactMap { $0 }
+                        return details.isEmpty ? name : "\(name) (\(details.joined(separator: ", ")))"
+                    }
                 }.joined(separator: ", "))
                 .font(Theme.Fonts.body(13, relativeTo: .footnote))
                 .foregroundStyle(Theme.Colors.textMuted)

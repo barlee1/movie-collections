@@ -31,22 +31,23 @@ extension AppViewModel {
     var nextFamilyColorIndex: Int { familyMembers.count % TagPalette.count }
 
     @discardableResult
-    func addFamilyMember(named name: String, age: Int?, colorIndex: Int) -> FamilyMember? {
+    func addFamilyMember(named name: String, age: Int?, colorIndex: Int, photo: Data? = nil) -> FamilyMember? {
         let cleaned = name.cleanedTagName
         guard !cleaned.isEmpty else { return nil }
         var added: FamilyMember?
         _ = perform("add \(cleaned)") {
-            added = try store.addFamilyMember(named: cleaned, age: age, colorIndex: colorIndex)
+            added = try store.addFamilyMember(named: cleaned, age: age, colorIndex: colorIndex, photo: photo)
         }
         return added
     }
 
     @discardableResult
-    func updateFamilyMember(_ member: FamilyMember, name: String, age: Int?, colorIndex: Int) -> Bool {
+    /// `photo` replaces the old one; nil removes it.
+    func updateFamilyMember(_ member: FamilyMember, name: String, age: Int?, colorIndex: Int, photo: Data?) -> Bool {
         let cleaned = name.cleanedTagName
         guard !cleaned.isEmpty else { return false }
         return perform("save \(cleaned)") {
-            try store.updateFamilyMember(member, name: cleaned, age: age, colorIndex: colorIndex)
+            try store.updateFamilyMember(member, name: cleaned, age: age, colorIndex: colorIndex, photo: photo)
         }
     }
 

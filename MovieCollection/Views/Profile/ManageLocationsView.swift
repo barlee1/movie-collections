@@ -89,7 +89,7 @@ struct ManageLocationsView: View {
             Text(location.name)
                 .font(Theme.Fonts.body(16, weight: .semibold))
             Spacer()
-            let count = location.titles.count
+            let count = location.discCount
             Text("\(count) \(count == 1 ? "disc" : "discs")")
                 .font(Theme.Fonts.body(14, relativeTo: .subheadline))
                 .foregroundStyle(Theme.Colors.textMuted)
@@ -112,7 +112,7 @@ struct ManageLocationsView: View {
 
     /// e.g. "3 discs will move to Shelf."
     private var deleteMessage: String {
-        let count = deleting?.titles.count ?? 0
+        let count = deleting?.discCount ?? 0
         let shelf = appModel.location(.shelf)?.name ?? BuiltInLocation.shelf.defaultName
         return count == 0 ? "No discs are stored here." : "\(count) \(count == 1 ? "disc" : "discs") will move to \(shelf)."
     }

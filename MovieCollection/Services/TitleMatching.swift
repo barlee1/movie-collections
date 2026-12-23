@@ -52,9 +52,10 @@ nonisolated enum TitleMatcher {
     }
 }
 
-// MARK: - Cover text
+// MARK: - Product names
 
-/// Ranks catalog movies against text read off a DVD or Blu-ray case.
+/// Ranks catalog movies against text about a case, such as the product
+/// names a scanned barcode looks up to.
 nonisolated enum CoverMatcher {
 
     /// Common words that don't help identify a title on their own.

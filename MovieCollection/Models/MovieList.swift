@@ -7,13 +7,13 @@
 //  links to a shelf title or keeps a catalog snapshot (TMDB ID, title, year,
 //  poster) for a movie that isn't on the shelf.
 //  Used in: Lists tab, the detail screen's Add to list, Add search results.
-//  Part of SchemaV8 (see SchemaVersions.swift); the app uses the typealiases.
+//  Part of SchemaV9 (see SchemaVersions.swift); the app uses the typealiases.
 //
 
 import Foundation
 import SwiftData
 
-extension SchemaV8 {
+extension SchemaV9 {
     @Model
     final class MovieList {
         var id: UUID = UUID()
@@ -26,7 +26,7 @@ extension SchemaV8 {
         var sortOrder: Int = 0
         var dateCreated: Date = Date.now
 
-        @Relationship(deleteRule: .cascade, originalName: "entries", inverse: \ListEntry.list)
+        @Relationship(deleteRule: .cascade, inverse: \ListEntry.list)
         var storedEntries: [ListEntry]? = []
         /// `storedEntries`, never nil. (iCloud sync needs the stored relationship to be optional.)
         var entries: [ListEntry] {
@@ -59,6 +59,10 @@ extension SchemaV8 {
         /// A snapshot of the movie, kept so the entry still shows if it isn't
         /// (or is no longer) on the shelf.
         var catalogID: Int?
+        /// Whether `catalogID` is a TMDB movie or TV show ID (they overlap), as
+        /// a `TitleKind` raw value. Use `kind`. Saved as text because entries
+        /// from before version 9 have no stored value to read as an enum.
+        var kindName: String = TitleKind.movie.rawValue
         var title: String = ""
         var year: Int?
         var posterPath: String?
@@ -79,7 +83,7 @@ extension SchemaV8 {
     }
 }
 
-extension SchemaV8.MovieList {
+extension SchemaV9.MovieList {
     /// Entries in the user's order.
     var sortedEntries: [ListEntry] { entries.sorted { $0.sortOrder < $1.sortOrder } }
 
@@ -88,14 +92,32 @@ extension SchemaV8.MovieList {
     var displayName: String { name }
 
     /// The lists everyone starts with.
-    static let starters = ["Want to watch", "Watched"]
+    /// Lists a new shelf starts with. "Watched" was one until round 4; it's
+    /// now automatic (see SmartList), and old copies become real watches
+    /// (`CollectionStore.moveWatchedListToWatches`).
+    static let starters = ["Want to watch"]
 }
 
-extension SchemaV8.ListEntry {
+extension SchemaV9.ListEntry {
+    /// Whether `catalogID` is a TMDB movie or TV show ID.
+    var kind: TitleKind {
+        get { TitleKind(rawValue: kindName) ?? .movie }
+        set { kindName = newValue.rawValue }
+    }
+
+    /// Which TMDB movie or show this is, if it's matched to one.
+    var catalogKey: CatalogKey? { catalogID.map { CatalogKey(kind: kind, id: $0) } }
+
+    /// Whether this entry is for the same movie or show as a title.
+    func isFor(_ title: OwnedTitle) -> Bool {
+        ownedTitle === title || (catalogKey != nil && catalogKey == title.catalogKey)
+    }
+
     /// The title shown for this entry: the shelf title's if linked, else the snapshot.
     var displayTitle: String { ownedTitle?.title ?? title }
     var displayYear: Int? { ownedTitle?.year ?? year }
     /// e.g. "Inception (2010)"
     var titleWithYear: String { displayYear.map { "\(displayTitle) (\($0))" } ?? displayTitle }
-    var isOnShelf: Bool { ownedTitle != nil }
+    /// Linked to a title the user owns (not just one in their history).
+    var isOnShelf: Bool { ownedTitle?.isOnShelf == true }
 }

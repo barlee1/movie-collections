@@ -27,13 +27,16 @@ nonisolated struct LoanReminder: Sendable, Equatable {
     /// On the main actor, like the shelf it reads.
     @MainActor
     static func reminders(for titles: [OwnedTitle], now: Date = .now, calendar: Calendar = .current) -> [LoanReminder] {
-        titles.compactMap { title in
-            guard title.isLoanedOut, let due = title.loanDueOn,
+        // Each loaned copy gets its own reminder.
+        titles.flatMap { title in title.allCopies.map { (title, $0) } }.compactMap { title, copy in
+            guard copy.isLoanedOut, let due = copy.loanDueOn,
                 let fireDate = calendar.date(bySettingHour: hour, minute: 0, second: 0, of: due),
                 fireDate > now
             else { return nil }
-            let heading = title.loanedTo.map { "Ask \($0) for \(title.title) back" } ?? "\(title.title) is due back"
-            let body = title.loanedOn.map { "Loaned since \($0.displayText). It's due back today." } ?? "It's due back today."
+            // Name the copy when there's more than one, so it's clear which to ask for.
+            let name = title.hasSeveralCopies ? "\(title.title) (\(copy.formatName))" : title.title
+            let heading = copy.loanedTo.map { "Ask \($0) for \(name) back" } ?? "\(name) is due back"
+            let body = copy.loanedOn.map { "Loaned since \($0.displayText). It's due back today." } ?? "It's due back today."
             return LoanReminder(title: heading, body: body, fireDate: fireDate)
         }
     }

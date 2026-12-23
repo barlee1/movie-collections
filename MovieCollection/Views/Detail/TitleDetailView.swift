@@ -43,7 +43,7 @@ struct TitleDetailView: View {
                 if let title = viewModel.title {
                     content(for: title)
                 } else {
-                    Text("This title is no longer on your shelf.")
+                    Text("This title is no longer in your collection.")
                         .font(Theme.Fonts.body(16))
                         .foregroundStyle(Theme.Colors.textMuted)
                 }
@@ -72,11 +72,17 @@ struct TitleDetailView: View {
                 let watch = viewModel.editingWatch
                 WatchSheet(
                     titleName: title.title, watch: watch, family: viewModel.appModel.familyMembers, member: viewModel.loggingFor
-                ) { date, note, viewers in
-                    viewModel.saveWatch(date: date, note: note, viewers: viewers)
+                ) { date, precision, note, viewers in
+                    viewModel.saveWatch(date: date, precision: precision, note: note, viewers: viewers)
                 } onDelete: {
                     if let watch { viewModel.deleteWatch(watch) }
                 }
+            }
+        }
+        // Right after a one-tap Watched: when was it? Skipping keeps it unknown.
+        .sheet(item: $viewModel.datingWatch) { watch in
+            WatchDateSheet(titleName: viewModel.title?.title ?? "it") { date, precision in
+                viewModel.saveDate(date, precision: precision, for: watch)
             }
         }
         .sheet(isPresented: $viewModel.isPickingTags) {
@@ -84,12 +90,22 @@ struct TitleDetailView: View {
                 TagPickerSheet(selected: title.sortedTags) { viewModel.setTags($0) }
             }
         }
-        .sheet(isPresented: $viewModel.isMovingDisc) {
+        .sheet(item: $viewModel.movingCopy) { ref in
+            MoveDiscSheet(
+                title: ref.copy, locations: viewModel.appModel.locations, startsLoanedOut: viewModel.moveStartsLoanedOut
+            ) { location, borrower, date, dueBack in
+                viewModel.appModel.move(ref.copy, to: location, loanedTo: borrower, on: date, dueBack: dueBack)
+            }
+        }
+        .sheet(item: $viewModel.editingCopy) { editing in
             if let title = viewModel.title {
-                MoveDiscSheet(
-                    title: title, locations: viewModel.appModel.locations, startsLoanedOut: viewModel.moveStartsLoanedOut
-                ) { location, borrower, date, dueBack in
-                    viewModel.appModel.move(title, to: location, loanedTo: borrower, on: date, dueBack: dueBack)
+                CopyEditorSheet(
+                    titleName: title.title,
+                    copy: editing.copy,
+                    allSeasons: title.isShow ? title.seasonNumbers : nil,
+                    locations: viewModel.appModel.locations
+                ) { draft in
+                    viewModel.saveCopy(draft, editing: editing.copy)
                 }
             }
         }
@@ -128,7 +144,7 @@ struct TitleDetailView: View {
     @ViewBuilder
     private var headerTags: some View {
         if let title = viewModel.title {
-            TagView(text: viewModel.formatText, style: title.format.tagStyle, systemImage: title.formatSystemImage)
+            TagView(text: viewModel.formatText, style: title.bestCopy.format.tagStyle, systemImage: title.bestCopy.formatSystemImage)
                 .fixedSize()
                 .accessibilityLabel("Format: \(viewModel.formatText)")
         }
@@ -238,6 +254,10 @@ struct TitleDetailView: View {
             }
             .ignoresSafeArea()
         }
+        .task {
+            // A new season of a show turns up here.
+            await viewModel.refreshSeasons()
+        }
         .task(id: posterPhoto) {
             guard let posterPhoto, let data = try? await posterPhoto.loadTransferable(type: Data.self),
                 let prepared = PosterPhoto.prepared(from: data)
@@ -250,8 +270,17 @@ struct TitleDetailView: View {
     /// Loan out (or Mark returned) and Add to list side by side, with Watch trailer centered below.
     private func actions(for title: OwnedTitle) -> some View {
         VStack(alignment: isTwoColumn ? .leading : .center, spacing: 10) {
+            if !title.isOnShelf {
+                Text("Not on your shelf")
+                    .font(Theme.Fonts.body(14, weight: .semibold, relativeTo: .subheadline))
+                    .foregroundStyle(Theme.Colors.textMuted)
+                    .accessibilityIdentifier("detail.offShelf")
+            }
             HStack(spacing: 10) {
-                if title.format.isPhysical {
+                if !title.isOnShelf {
+                    addToShelfMenu
+                } else if !title.hasSeveralCopies, title.format.isPhysical {
+                    // With several copies, each copy's row has its own Loan out.
                     if title.isLoanedOut {
                         Button {
                             viewModel.markReturned()
@@ -289,6 +318,19 @@ struct TitleDetailView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: overviewAlignment)
+    }
+
+    /// "Add to shelf": pick how you have it. Its watches and review stay.
+    private var addToShelfMenu: some View {
+        Menu {
+            ForEach(MediaFormat.allCases) { format in
+                Button(format.label) { viewModel.addToShelf(as: format) }
+            }
+        } label: {
+            PillMenuLabel(text: "Add to shelf", systemImage: "plus")
+        }
+        .accessibilityHint("Choose how you have it")
+        .accessibilityIdentifier("detail.addToShelf")
     }
 
     /// iPad's right column: the title as a heading, the people box, "Own it instead", and Pick another.
@@ -413,6 +455,18 @@ struct TitleDetailView: View {
             onLogAnother: { viewModel.startLoggingWatch() },
             identifierPrefix: "detail"
         )
+        let chips = viewModel.seasonChips
+        if !chips.isEmpty {
+            SeasonGrid(
+                chips: chips,
+                progress: viewModel.seasonProgress,
+                nextSeasonText: viewModel.nextSeasonText,
+                onLog: viewModel.logSeason,
+                onDate: viewModel.dateSeason,
+                onClear: viewModel.clearSeason
+            )
+            .padding(.leading, Self.avatarSize + 10)
+        }
         watchHistory(for: title)
         if let review = title.review {
             VStack(alignment: .leading, spacing: 8) {
@@ -514,7 +568,7 @@ struct TitleDetailView: View {
                                 .foregroundStyle(Theme.Colors.textMuted)
                                 .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("\(row.label) · \(row.watch.date.displayText)")
+                                Text("\(row.label) · \(row.watch.dateText)")
                                     .font(Theme.Fonts.body(15, weight: .semibold))
                                 if let viewers = TitleDetailViewModel.viewersText(for: row.watch) {
                                     Text(viewers)
@@ -566,22 +620,103 @@ struct TitleDetailView: View {
         }
     }
 
-    /// Where a disc physically is. It's changed in Edit, or with Loan out / Mark returned.
+    /// Every copy the user has (the DVD, the digital copy that came with it),
+    /// with where each is and whether it's loaned out. Tap one to change it.
     @ViewBuilder
     private func place(for title: OwnedTitle) -> some View {
-        if let place = TitleDetailViewModel.placeText(for: title) {
-            FlowLayout(spacing: 8) {
-                Text("Location:")
-                    .font(Theme.Fonts.body(16, weight: .bold))
-                TagView(
-                    text: place, style: title.isLoanedOut ? .outline : .neutral,
-                    systemImage: title.isLoanedOut ? "person.fill" : "mappin")
-                if let due = TitleDetailViewModel.dueText(for: title) {
-                    TagView(text: due, style: title.isLoanOverdue ? .main : .neutral, systemImage: "bell")
+        if title.isOnShelf {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text(title.hasSeveralCopies ? "Copies (\(title.copyCount))" : "Your copy")
+                        .font(Theme.Fonts.body(16, weight: .bold))
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    Button("Add a copy") { viewModel.startAddingCopy() }
+                        .font(Theme.Fonts.body(15, weight: .semibold))
+                        .foregroundStyle(Theme.Colors.link)
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("detail.addCopy")
+                }
+                if title.isShow, let seasons = title.ownedSeasonsSummary {
+                    Text("Owns \(seasons)\(title.seasonCount.map { " of \($0)" } ?? "")")
+                        .font(Theme.Fonts.body(14, relativeTo: .subheadline))
+                        .foregroundStyle(Theme.Colors.textMuted)
+                }
+                ForEach(viewModel.copies) { ref in
+                    copyRow(ref.copy, of: title)
                 }
             }
-            .accessibilityElement(children: .combine)
+            .confirmationDialog(
+                "Remove \(title.title) from your shelf?",
+                isPresented: $viewModel.isConfirmingLastCopyRemoval,
+                titleVisibility: .visible
+            ) {
+                if viewModel.appModel.hasHistory(title) {
+                    Button("Keep in My History") { viewModel.removeLastCopy(keepingHistory: true) }
+                }
+                Button("Delete Everything", role: .destructive) { viewModel.removeLastCopy(keepingHistory: false) }
+            } message: {
+                Text(viewModel.appModel.hasHistory(title)
+                    ? "It's your only copy. Keep its watches and review in your history, or delete it all."
+                    : "It's your only copy.")
+            }
         }
+    }
+
+    private func copyRow(_ copy: any CopyDetails, of title: OwnedTitle) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            Button {
+                viewModel.startEditing(copy: copy)
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: copy.formatSystemImage)
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(Theme.Colors.action)
+                        .frame(width: 28)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(copy.copyName)
+                            .font(Theme.Fonts.body(16, weight: .semibold))
+                        let detail = TitleDetailViewModel.copyDetail(for: copy, of: title)
+                        if !detail.isEmpty {
+                            Text(detail)
+                                .font(Theme.Fonts.body(13, relativeTo: .footnote))
+                                .foregroundStyle(copy.isLoanedOut ? Theme.Colors.text : Theme.Colors.textMuted)
+                        }
+                        if let due = TitleDetailViewModel.dueText(for: copy) {
+                            TagView(text: due, style: copy.isLoanOverdue ? .main : .neutral, systemImage: "bell")
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Change this copy")
+
+            Menu {
+                Button("Edit", systemImage: "pencil") { viewModel.startEditing(copy: copy) }
+                if copy.format.isPhysical {
+                    if copy.isLoanedOut {
+                        Button("Mark returned", systemImage: "arrow.uturn.backward") { viewModel.markReturned(copy) }
+                    } else {
+                        Button("Loan out", systemImage: "person.badge.plus") { viewModel.startMoving(copy, loaning: true) }
+                        Button("Move", systemImage: "mappin") { viewModel.startMoving(copy) }
+                    }
+                }
+                Button("Remove this copy", systemImage: "trash", role: .destructive) { viewModel.removeCopy(copy) }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .font(.system(size: 20))
+                    .foregroundStyle(Theme.Colors.link)
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("More for \(copy.copyName)")
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(Theme.Colors.surface, in: .rect(cornerRadius: Theme.Radius.md))
+        .accessibilityElement(children: .contain)
     }
 
     /// The user's own notes about this title, like "Signed copy". Separate from the review.

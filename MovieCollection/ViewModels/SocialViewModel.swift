@@ -373,7 +373,8 @@ final class SocialViewModel {
     }
 
     /// The reviews, recent watches, and shelf titles to share. Who watched
-    /// with you and family ratings are never included.
+    /// with you and family ratings are never included. A watch with an
+    /// unknown date is shared with the moment it was marked watched.
     static func sharedItems(from titles: [OwnedTitle], ownerID: String, sharing: SocialSharing) -> [FeedItem] {
         var items: [FeedItem] = []
         for title in titles {
@@ -385,10 +386,19 @@ final class SocialViewModel {
                     date: review.date, rating: review.rating, text: review.text.trimmed.isEmpty ? nil : review.text.trimmed,
                     posterPath: poster))
             }
-            if sharing.shelf {
+            // Titles only in the user's history share their reviews and watches, not a shelf post.
+            if sharing.shelf, title.isOnShelf {
                 items.append(FeedItem(
                     id: "shelf-\(key)", ownerID: ownerID, kind: .shelf, title: title.title, year: title.year,
                     date: title.dateAdded, format: title.format, posterPath: poster))
+            }
+            // Another copy (say, the 4K of a movie already on DVD) is its own post.
+            if sharing.shelf, title.isOnShelf {
+                for copy in title.extraCopies {
+                    items.append(FeedItem(
+                        id: "copy-\(copy.id.uuidString)", ownerID: ownerID, kind: .shelf, title: title.title, year: title.year,
+                        date: copy.dateAdded, format: copy.format, posterPath: poster))
+                }
             }
         }
         if sharing.watchActivity {
@@ -408,7 +418,7 @@ final class SocialViewModel {
 
     /// Stable across launches: the TMDB ID, or the title and year for hand-entered titles.
     private static func itemKey(for title: OwnedTitle) -> String {
-        if let catalogID = title.catalogID { return "tmdb\(catalogID)" }
+        if let catalogID = title.catalogID { return title.kind == .tvShow ? "tmdbtv\(catalogID)" : "tmdb\(catalogID)" }
         return "\(title.title.lowercased())-\(title.year.map(String.init) ?? "")"
     }
 

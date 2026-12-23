@@ -22,12 +22,18 @@ enum Route: Hashable {
     case reviews(highlighting: PersistentIdentifier? = nil)
     /// One of the user's lists (by `MovieList.id`).
     case list(UUID)
+    /// An automatic list: everything watched, or everything reviewed.
+    case smartList(SmartList)
     /// The full-screen Edit form for a title. `startWithReview` turns the review on.
     case editTitle(PersistentIdentifier, startWithReview: Bool = false)
     /// The "Type it in" form, optionally pre-filled from a catalog movie (by TMDB ID).
-    case addTitle(prefillMovieID: Int? = nil)
-    /// Read a title off a case with the camera or a photo.
-    case scanCover
+    case addTitle(prefill: CatalogKey? = nil)
+    /// A movie or show from Discover that isn't in the user's collection yet.
+    case moviePreview(CatalogKey)
+    /// The Lists screen, pushed (from Profile, or when there's no Lists tab).
+    case lists
+    /// Scan barcodes on cases with the camera or a photo.
+    case scanBarcode
     /// Add titles from a CSV spreadsheet.
     case importSpreadsheet
     /// Bring in ratings and watch dates from a Letterboxd export.

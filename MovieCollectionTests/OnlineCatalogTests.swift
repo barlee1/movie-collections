@@ -200,12 +200,13 @@ struct SchemaTests {
     @Test("The store uses the newest schema version, with every older one in the migration plan")
     func versionedStore() throws {
         #expect(SchemaV1.versionIdentifier == Schema.Version(1, 0, 0))
-        #expect(SchemaV8.versionIdentifier == Schema.Version(8, 0, 0))
-        #expect(RewindClubMigrationPlan.schemas.count == 8)
+        #expect(SchemaV9.versionIdentifier == Schema.Version(9, 0, 0))
+        #expect(RewindClubMigrationPlan.schemas.count == 3)
+        #expect(LegacyMigrationPlan.schemas.count == 7)
         let container = try CollectionStore.makeContainer(inMemory: true)
         let entityNames = Set(container.schema.entities.map(\.name))
         #expect(entityNames == [
-            "OwnedTitle", "Review", "WatchEvent", "StorageLocation", "Tag", "FamilyMember", "FamilyRating",
+            "OwnedTitle", "TitleCopy", "Review", "WatchEvent", "StorageLocation", "Tag", "FamilyMember", "FamilyRating",
             "MovieList", "ListEntry", "CustomField", "CustomFieldValue",
         ])
     }
@@ -272,7 +273,7 @@ struct SchemaTests {
         #expect(title.watchCount == 0, "The family-only watch still isn't the user's")
     }
 
-    @Test("A version 7 store opens as version 8, with every disc a DVD")
+    @Test("A version 7 store opens as the newest version, with every disc a DVD and renamed links kept")
     func migratesFromVersion7() throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "Migration-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -286,15 +287,83 @@ struct SchemaTests {
             let context = ModelContext(old)
             let title = SchemaV7.OwnedTitle(title: "Version Seven", format: .dvd)
             title.notes = "Kept"
+            title.legacyLastWatched = .calendarDate(2020, 1, 1)
             context.insert(title)
+            let watch = SchemaV7.WatchEvent(date: .calendarDate(2024, 5, 4), note: "")
+            watch.ownedTitle = title
+            context.insert(watch)
+            let tag = SchemaV7.Tag(name: "Favorites", colorIndex: 0)
+            tag.storedTitles = [title]
+            context.insert(tag)
+            let member = SchemaV7.FamilyMember(name: "Ella", age: 9, colorIndex: 1, sortOrder: 0)
+            context.insert(member)
+            watch.storedViewers = [member]
             try context.save()
         }
 
         let store = CollectionStore(container: try CollectionStore.makeContainer(url: url))
         let title = try #require(try store.allTitles().first)
         #expect(title.notes == "Kept")
+        // Renamed fields (marked with `originalName`) must come through every version.
+        #expect(title.legacyLastWatched == .calendarDate(2020, 1, 1))
+        #expect(title.watches.count == 1)
+        #expect(title.tags.map(\.name) == ["Favorites"])
+        #expect(title.watches.first?.viewers.map(\.name) == ["Ella"])
         #expect(title.physicalMedia == .dvd)
         #expect(title.formatName == "DVD")
+    }
+
+    @Test("A version 8 store opens as version 9: on the shelf, full watch dates, one copy each")
+    func migratesFromVersion8() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "Migration-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appending(path: "shelf.store")
+        let watchDate = Date(timeIntervalSince1970: 1_700_000_000)
+
+        do {
+            let old = try ModelContainer(
+                for: Schema(versionedSchema: SchemaV8.self),
+                configurations: ModelConfiguration(url: url, cloudKitDatabase: .none))
+            let context = ModelContext(old)
+            let title = SchemaV8.OwnedTitle(title: "Version Eight", format: .dvd)
+            title.physicalMediaName = "Blu-ray"
+            title.loanedTo = "Sam"
+            context.insert(title)
+            let watch = SchemaV8.WatchEvent(date: watchDate, note: "")
+            context.insert(watch)
+            watch.ownedTitle = title
+            let member = SchemaV8.FamilyMember(name: "Sam", age: 9, colorIndex: 0, sortOrder: 0)
+            context.insert(member)
+            let list = SchemaV8.MovieList(name: "Want to watch", colorIndex: 0, sortOrder: 0)
+            context.insert(list)
+            let entry = SchemaV8.ListEntry(title: "Not owned", sortOrder: 0)
+            entry.catalogID = 603
+            context.insert(entry)
+            entry.list = list
+            try context.save()
+        }
+
+        let container = try CollectionStore.makeContainer(url: url)
+        let store = CollectionStore(container: container)
+        let title = try #require(try store.allTitles().first)
+        #expect(title.isOnShelf)
+        #expect(title.extraCopies.isEmpty)
+        #expect(title.copyCount == 1)
+        #expect(title.physicalMedia == .bluRay)
+        #expect(title.loanedTo == "Sam")
+        #expect(title.ownedSeasons.isEmpty && title.seasonCount == nil && title.edition.isEmpty)
+        let watch = try #require(title.watches.first)
+        #expect(watch.datePrecision == .day)
+        #expect(watch.date == watchDate)
+        #expect(watch.season == nil)
+
+        let context = ModelContext(container)
+        let entry = try #require(try context.fetch(FetchDescriptor<ListEntry>()).first)
+        #expect(entry.kind == .movie)
+        #expect(entry.catalogID == 603)
+        let member = try #require(try context.fetch(FetchDescriptor<FamilyMember>()).first)
+        #expect(member.photo == nil)
     }
 
     @Test("Every model can be made with no values, as iCloud sync needs")
@@ -303,6 +372,10 @@ struct SchemaTests {
         let title = OwnedTitle(title: "", format: .dvd)
         context.insert(title)
         context.insert(CustomFieldValue())
+        let copy = TitleCopy(format: .digital)
+        context.insert(copy)
+        copy.ownedTitle = title
+        #expect(copy.edition.isEmpty && copy.ownedSeasons.isEmpty)
         #expect(title.notes.isEmpty)
         #expect(title.genres.isEmpty && title.cast.isEmpty)
         try context.save()

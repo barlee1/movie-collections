@@ -147,9 +147,8 @@ struct SpreadsheetImportView: View {
     private func detail(for row: ImportedTitle) -> String {
         let location = [row.format.locationLabel, row.service?.rawValue].compactMap { $0 }.joined(separator: " on ")
         let source =
-            row.isAlreadyOnShelf
-            ? "Already on your shelf"
-            : (row.catalogMatch != nil ? "Found in catalog" : "Hand entered")
+            viewModel.shelfNote(for: row)
+            ?? (row.catalogMatch != nil ? "Found in catalog" : "Hand entered")
         return [
             row.year.map(String.init),
             row.kind == .tvShow ? "TV Show" : nil,

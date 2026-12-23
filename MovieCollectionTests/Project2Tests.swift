@@ -277,7 +277,9 @@ struct PhysicalMediaTests {
     @Test("Spreadsheet cells are read as DVD, Blu-ray, VHS, or Other")
     func parsing() {
         #expect(PhysicalMedia.parse("Blu-ray") == .bluRay)
-        #expect(PhysicalMedia.parse("4K") == .bluRay)
+        #expect(PhysicalMedia.parse("4K") == .uhd4K)
+        #expect(PhysicalMedia.parse("4K Ultra HD") == .uhd4K)
+        #expect(PhysicalMedia.parse("Blu-ray 4K") == .uhd4K)
         #expect(PhysicalMedia.parse("vhs") == .vhs)
         #expect(PhysicalMedia.parse("LaserDisc") == .other)
         #expect(PhysicalMedia.parse("Netflix") == nil)
@@ -311,5 +313,34 @@ struct PhysicalMediaTests {
         title.physicalMedia = .vhs
         #expect(title.formatName == "Streaming")
         #expect(MediaFormat.dvd.label == "Physical")
+    }
+}
+
+@Suite("Color contrast")
+struct ColorContrastTests {
+
+    /// WCAG relative luminance of a color in light or dark mode.
+    private func luminance(_ color: Color, _ style: UIUserInterfaceStyle) -> Double {
+        let resolved = UIColor(color).resolvedColor(with: UITraitCollection(userInterfaceStyle: style))
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+        resolved.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+        func linear(_ value: CGFloat) -> Double {
+            let v = Double(value)
+            return v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+    }
+
+    private func ratio(_ text: Color, on background: Color, _ style: UIUserInterfaceStyle) -> Double {
+        let (a, b) = (luminance(text, style), luminance(background, style))
+        return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+    }
+
+    @Test("Profile stat numbers and green tags are readable in light and dark mode", arguments: [UIUserInterfaceStyle.light, .dark])
+    func tintSecondaryText(style: UIUserInterfaceStyle) {
+        // Normal-size text needs 4.5:1 (WCAG AA); these all clear AAA's 7:1.
+        #expect(ratio(Theme.Colors.statNumber, on: Theme.Colors.tintSecondary, style) >= 7)
+        #expect(ratio(Theme.Colors.onTintSecondary, on: Theme.Colors.tintSecondary, style) >= 7)
+        #expect(ratio(Theme.Colors.text, on: Theme.Colors.tintSecondary, style) >= 7)
     }
 }

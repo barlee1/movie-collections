@@ -31,7 +31,7 @@ extension CollectionStore {
 
     /// Adds a member at the end of the list. Throws `FamilyError.full` past the limit.
     @discardableResult
-    func addFamilyMember(named name: String, age: Int?, colorIndex: Int) throws -> FamilyMember {
+    func addFamilyMember(named name: String, age: Int?, colorIndex: Int, photo: Data? = nil) throws -> FamilyMember {
         let members = try allFamilyMembers()
         guard members.count < FamilyMember.limit else { throw FamilyError.full }
         let member = FamilyMember(
@@ -40,15 +40,18 @@ extension CollectionStore {
             colorIndex: colorIndex,
             sortOrder: (members.map(\.sortOrder).max() ?? -1) + 1
         )
+        member.photo = photo
         context.insert(member)
         try context.save()
         return member
     }
 
-    func updateFamilyMember(_ member: FamilyMember, name: String, age: Int?, colorIndex: Int) throws {
+    /// `photo` replaces the old one; nil removes it.
+    func updateFamilyMember(_ member: FamilyMember, name: String, age: Int?, colorIndex: Int, photo: Data?) throws {
         member.name = name
         member.age = age
         member.colorIndex = colorIndex
+        if member.photo != photo { member.photo = photo }
         try context.save()
     }
 

@@ -8,11 +8,17 @@
 //  Used in: RootTabView (Route.addTitle), opened from the Add tab.
 //
 
+import SwiftData
 import SwiftUI
 
 struct AddTitleView: View {
     @State private var viewModel: AddTitleViewModel
     @Environment(AppRouter.self) private var router
+    /// A watch just saved with "Just mark watched", while the date sheet is up.
+    @State private var datingWatch: WatchEvent?
+    @State private var markedTitleID: PersistentIdentifier?
+    /// The title already on the shelf, while "You already have…" is showing.
+    @State private var duplicate: DuplicateFinder.Match?
     @FocusState private var focusedField: Field?
 
     private enum Field: Hashable {
@@ -67,7 +73,18 @@ struct AddTitleView: View {
             saveBar
         }
         .onAppear { focusedField = .title }
-        // A movie from the cover scanner may need its details fetched.
+        // After "Just mark watched": when was it? Then open the title.
+        .sheet(item: $datingWatch, onDismiss: {
+            if let id = markedTitleID { router.replaceTop(with: .titleDetail(id)) }
+        }) { watch in
+            WatchDateSheet(titleName: watch.ownedTitle?.title ?? viewModel.title) { date, precision in
+                viewModel.saveDate(date, precision: precision, for: watch)
+            }
+        }
+        .onChange(of: datingWatch) { _, watch in
+            if let id = watch?.ownedTitle?.persistentModelID { markedTitleID = id }
+        }
+        // A movie from the barcode scanner may need its details fetched.
         .task { await viewModel.completePickedDetails() }
         // Restarts on each keystroke, cancelling the previous TMDB search.
         .task(id: viewModel.title) { await viewModel.searchOnline() }
@@ -88,7 +105,7 @@ struct AddTitleView: View {
             // field hides them, so a movie that isn't in the catalog can still be typed in.
             if focusedField == .title, !viewModel.suggestions.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(viewModel.suggestions) { movie in
+                    ForEach(viewModel.suggestions, id: \.key) { movie in
                         Button {
                             focusedField = nil
                             Task { await viewModel.choose(movie) }
@@ -97,7 +114,7 @@ struct AddTitleView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("addTitle.suggestion")
-                        if movie.id != viewModel.suggestions.last?.id {
+                        if movie.key != viewModel.suggestions.last?.key {
                             Rectangle().fill(Theme.Colors.divider).frame(height: 1)
                         }
                     }
@@ -118,7 +135,7 @@ struct AddTitleView: View {
             }
 
             if viewModel.isAlreadyOnShelf {
-                Text("This one is already on your shelf. You can still add another copy.")
+                Text("This one is already on your shelf. Adding it again adds another copy.")
                     .font(Theme.Fonts.body(13, relativeTo: .footnote))
                     .foregroundStyle(Theme.Colors.error)
             }
@@ -135,8 +152,8 @@ struct AddTitleView: View {
                     .font(Theme.Fonts.body(15, weight: .semibold))
                     .foregroundStyle(Theme.Colors.text)
                     .multilineTextAlignment(.leading)
-                // TMDB search results don't have a director yet, so skip empty parts.
-                Text([movie.year.map(String.init), movie.filmRating?.label, movie.director].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+                // TMDB search results don't have a director yet, so empty parts are skipped.
+                Text(movie.resultDetail)
                     .font(Theme.Fonts.body(13, relativeTo: .footnote))
                     .foregroundStyle(Theme.Colors.textMuted)
             }
@@ -214,6 +231,11 @@ struct AddTitleView: View {
                     .padding(.top, 6)
                 PhysicalMediaPicker(selection: $viewModel.physicalMedia)
             }
+            if viewModel.asksForSeasons {
+                SectionLabel(text: "Seasons you own", size: 12)
+                    .padding(.top, 6)
+                OwnedSeasonsPicker(selection: $viewModel.ownedSeasons, allSeasons: viewModel.seasonNumbers)
+            }
             if viewModel.format.needsService {
                 SectionLabel(text: viewModel.format == .streaming ? "Streaming on" : "Digital copy on", size: 12)
                     .padding(.top, 6)
@@ -257,10 +279,19 @@ struct AddTitleView: View {
     private var saveBar: some View {
         VStack(spacing: 8) {
             Button("Add to shelf") {
-                if let id = viewModel.save() {
+                if let match = viewModel.existingMatch {
+                    duplicate = match
+                } else if let id = viewModel.save() {
                     router.replaceTop(with: .titleDetail(id))
                 }
             }
+            .duplicatePrompt(
+                $duplicate, copyName: viewModel.copyDraft.name,
+                onAddCopy: { existing in
+                    if let id = viewModel.addAsCopy(to: existing) { router.replaceTop(with: .titleDetail(id)) }
+                },
+                onOpen: { existing in router.replaceTop(with: .titleDetail(existing.persistentModelID)) }
+            )
             .buttonStyle(.pill(.primary, height: 52))
             .disabled(!viewModel.canSave)
 
@@ -269,13 +300,28 @@ struct AddTitleView: View {
                     .font(Theme.Fonts.body(13, relativeTo: .footnote))
                     .foregroundStyle(Theme.Colors.textMuted)
             }
-            // Don't own it? Save it to a list, like "Want to watch", instead of the shelf.
+            // Don't own it? Save it to a list, like "Want to watch", or just
+            // mark it watched, instead of putting it on the shelf.
             if let movie = viewModel.pickedMovie {
-                AddToListMenu(item: .movie(movie)) {
-                    Label("Add to a list instead", systemImage: "list.bullet.rectangle")
-                        .font(Theme.Fonts.body(14, weight: .semibold))
-                        .foregroundStyle(Theme.Colors.link)
-                        .frame(minHeight: 36)
+                HStack(spacing: 18) {
+                    AddToListMenu(item: .movie(movie)) {
+                        Label("Add to a list instead", systemImage: "list.bullet.rectangle")
+                            .font(Theme.Fonts.body(14, weight: .semibold))
+                            .foregroundStyle(Theme.Colors.link)
+                            .frame(minHeight: 36)
+                    }
+                    if !viewModel.isAlreadyOnShelf {
+                        Button {
+                            datingWatch = viewModel.markWatchedWithoutOwning()
+                        } label: {
+                            Label("Just mark watched", systemImage: "checkmark.circle")
+                                .font(Theme.Fonts.body(14, weight: .semibold))
+                                .foregroundStyle(Theme.Colors.link)
+                                .frame(minHeight: 36)
+                        }
+                        .accessibilityHint("Saves it as watched without adding it to your shelf")
+                        .accessibilityIdentifier("addTitle.markWatched")
+                    }
                 }
             }
         }

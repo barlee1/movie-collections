@@ -127,6 +127,12 @@ final class MovieCollectionUITests: XCTestCase {
         XCTAssertTrue(watched.waitForExistence(timeout: 3))
         XCTAssertEqual(watched.value as? String, "No")
         watched.tap()
+        // It's saved right away; then a sheet asks when. Pick a year.
+        let precision = app.segmentedControls["watchDate.precision"]
+        XCTAssertTrue(precision.waitForExistence(timeout: 3))
+        precision.buttons["Year"].tap()
+        app.buttons["watchDate.save"].tap()
+        XCTAssertTrue(precision.waitForNonExistence(timeout: 3))
         XCTAssertEqual(watched.value as? String, "Yes")
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Log another watch'")).firstMatch.exists)
 
@@ -285,21 +291,28 @@ final class MovieCollectionUITests: XCTestCase {
     }
 
     @MainActor
-    func testScanSampleCoverAndAddIt() throws {
+    func testScanBarcodeAddThenScanNext() throws {
         let app = launchApp()
         app.buttons["Add"].tap()
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Scan a case'")).firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Scan barcodes'")).firstMatch.tap()
 
-        // The sample case is read on device with Vision and matched to the catalog.
+        // The sample barcode is The Prestige on Blu-ray; the pop-up shows it.
         app.buttons["Try a sample"].tap()
-        let add = app.buttons["Add The Prestige"]
-        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        let add = app.buttons["scanResult.add"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["scanResult.title"].label == "The Prestige")
         add.tap()
 
-        // The add form opens already filled in.
-        XCTAssertEqual(app.textFields["addTitle.title"].value as? String, "The Prestige")
-        app.buttons["Add to shelf"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["Title: The Prestige"].waitForExistence(timeout: 3))
+        // The pop-up closes and the scanner is ready for the next case.
+        XCTAssertTrue(app.staticTexts["Added The Prestige"].waitForExistence(timeout: 3))
+        XCTAssertFalse(add.exists)
+
+        // Scanning it again says it's already on the shelf.
+        app.buttons["Try a sample"].tap()
+        let scanNext = app.buttons["scanResult.scanNext"]
+        XCTAssertTrue(scanNext.waitForExistence(timeout: 5))
+        scanNext.tap()
+        XCTAssertFalse(scanNext.waitForExistence(timeout: 1))
     }
 
     // MARK: - Profile

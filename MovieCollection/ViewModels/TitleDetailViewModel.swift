@@ -53,17 +53,29 @@ final class TitleDetailViewModel {
     /// Shown before unchecking "Watched" would remove more than one watch.
     var isConfirmingWatchClear = false
 
-    /// Checking logs a watch today (the one-tap check-off). Unchecking removes
-    /// the watch history, asking first if there's more than one watch.
+    /// The watch just checked off, while the "When did you watch it?" sheet is up.
+    var datingWatch: WatchEvent?
+
+    /// Checking saves a watch right away with an unknown date (the one-tap
+    /// check-off), then asks when it was. Unchecking removes the watch
+    /// history, asking first if there's more than one watch.
     func setWatched(_ watched: Bool) {
         guard let title, watched != isWatched else { return }
         if watched {
-            appModel.logWatch(of: title)
+            guard appModel.logWatch(of: title, precision: .unknown) else { return }
+            datingWatch = title.sortedWatches.first { !$0.isDateKnown }
         } else if title.watchCount > 1 {
             isConfirmingWatchClear = true
         } else {
             appModel.clearWatches(of: title)
         }
+    }
+
+    /// Saves the date from the "When did you watch it?" sheet.
+    func saveDate(_ date: Date, precision: WatchDatePrecision, for watch: WatchEvent) {
+        // "Don't know" is what it already is.
+        guard precision != .unknown else { return }
+        appModel.updateWatch(watch, date: date, precision: precision, note: watch.note)
     }
 
     /// Removes every watch after the user confirms.
@@ -95,17 +107,28 @@ final class TitleDetailViewModel {
 
     /// Saves the watch sheet: a new watch, or changes to the one being edited,
     /// with the family members who were there.
-    func saveWatch(date: Date, note: String, viewers: [FamilyMember]) {
+    func saveWatch(date: Date, precision: WatchDatePrecision = .day, note: String, viewers: [FamilyMember]) {
         guard let title else { return }
         if let editingWatch {
-            appModel.updateWatch(editingWatch, date: date, note: note, viewers: viewers)
+            appModel.updateWatch(editingWatch, date: date, precision: precision, note: note, viewers: viewers)
         } else if let loggingFor {
             // Their watch, not the user's: it doesn't count toward the user's own.
             let everyone = viewers.contains { $0.id == loggingFor.id } ? viewers : [loggingFor] + viewers
-            appModel.logWatch(of: title, on: date, note: note, viewers: everyone, includesYou: false)
+            appModel.logWatch(of: title, on: date, precision: precision, note: note, viewers: everyone, includesYou: false)
         } else {
-            appModel.logWatch(of: title, on: date, note: note, viewers: viewers)
+            appModel.logWatch(of: title, on: date, precision: precision, note: note, viewers: viewers)
         }
+    }
+
+    // MARK: - On the shelf or not
+
+    /// False for a title the user has watched or reviewed but doesn't own.
+    var isOnShelf: Bool { title?.isOnShelf ?? true }
+
+    /// Puts a title from the user's history on the shelf in this format.
+    func addToShelf(as format: MediaFormat) {
+        guard let title else { return }
+        appModel.addToShelf(title, format: format)
     }
 
     func deleteWatch(_ watch: WatchEvent) {
@@ -123,8 +146,66 @@ final class TitleDetailViewModel {
         guard let title else { return [] }
         let newestFirst = title.sortedWatches
         return newestFirst.enumerated().map { offset, watch in
-            WatchRow(watch: watch, label: "\(WatchHistoryText.ordinal(newestFirst.count - offset)) watch")
+            let label = watch.season.map { "Season \($0)" } ?? "\(WatchHistoryText.ordinal(newestFirst.count - offset)) watch"
+            return WatchRow(watch: watch, label: label)
         }
+    }
+
+    // MARK: - TV seasons
+
+    /// One chip in the season grid.
+    struct SeasonChip: Identifiable, Equatable {
+        let number: Int
+        /// How many times the user has watched it (0 if not yet).
+        let watchCount: Int
+        /// Counts as watched because the whole show was marked watched.
+        let isCoveredByShow: Bool
+        let isOwned: Bool
+        var id: Int { number }
+        var isWatched: Bool { watchCount > 0 || isCoveredByShow }
+    }
+
+    /// The season grid for a show, or empty for a movie (or a show TMDB has
+    /// no seasons for).
+    var seasonChips: [SeasonChip] {
+        guard let title, title.isShow else { return [] }
+        let counts = title.seasonWatchCounts
+        let whole = title.hasWatchedWholeShow
+        let owned = Set(title.ownedSeasons)
+        return title.seasonNumbers.map {
+            SeasonChip(number: $0, watchCount: counts[$0] ?? 0, isCoveredByShow: whole, isOwned: owned.contains($0))
+        }
+    }
+
+    /// Watched seasons out of all of them, for the progress bar.
+    var seasonProgress: (watched: Int, total: Int)? { title?.seasonProgress }
+
+    /// "Pick up with Season 4", while a show is part-watched.
+    var nextSeasonText: String? { title?.nextSeason.map { "Pick up with Season \($0)" } }
+
+    /// Tapping a season logs it as watched, with an unknown date.
+    func logSeason(_ number: Int) {
+        guard let title else { return }
+        appModel.logSeasonWatch(of: title, season: number)
+    }
+
+    /// Opens the "When did you watch it?" sheet for a season's newest watch,
+    /// logging one first if it hasn't been watched.
+    func dateSeason(_ number: Int) {
+        guard let title else { return }
+        let existing = title.sortedWatches.first { $0.season == number }
+        datingWatch = existing ?? appModel.logSeasonWatch(of: title, season: number)
+    }
+
+    func clearSeason(_ number: Int) {
+        guard let title else { return }
+        appModel.clearWatches(of: title, season: number)
+    }
+
+    /// Checks TMDB for new seasons when the screen opens.
+    func refreshSeasons() async {
+        guard let title, title.isShow else { return }
+        await appModel.refreshSeasons(of: title)
     }
 
     /// "with Sam and Riley", or nil if no family member was marked as there.
@@ -160,9 +241,9 @@ final class TitleDetailViewModel {
     /// "Last watched Oct 21, 2026 · 2 times", "Seen", or "Not seen yet".
     static func familyDetail(for member: FamilyMember, title: OwnedTitle) -> String {
         guard title.hasBeenSeen(by: member) else { return "Not seen yet" }
-        guard let date = title.lastWatched(by: member) else { return "Seen" }
+        guard let watch = title.lastDatedWatch(by: member) else { return "Seen" }
         let count = title.watches(seenBy: member).count
-        return count > 1 ? "Last watched \(date.displayText) · \(count) times" : "Last watched \(date.displayText)"
+        return count > 1 ? "Last watched \(watch.dateText) · \(count) times" : "Last watched \(watch.dateText)"
     }
 
     /// "Not seen by: Sam, Riley", "Everyone has seen it", or nil with no family.
@@ -234,14 +315,75 @@ final class TitleDetailViewModel {
     // MARK: - Tags and location
 
     var isPickingTags = false
-    var isMovingDisc = false
+    /// The copy the Move sheet is open for.
+    var movingCopy: CopyRef?
     /// The Move sheet opened from Loan out, starting on Loaned out.
     private(set) var moveStartsLoanedOut = false
 
-    /// Opens the Move sheet; `loaning` starts it on Loaned out.
-    func startMoving(loaning: Bool = false) {
+    /// Opens the Move sheet for a copy (the only physical one if not given);
+    /// `loaning` starts it on Loaned out.
+    func startMoving(_ copy: (any CopyDetails)? = nil, loaning: Bool = false) {
+        guard let copy = copy ?? title?.allCopies.first(where: { $0.format.isPhysical }) else { return }
         moveStartsLoanedOut = loaning
-        isMovingDisc = true
+        movingCopy = CopyRef(copy)
+    }
+
+    // MARK: - Copies
+
+    /// A copy, so a sheet can be opened for it.
+    struct CopyRef: Identifiable {
+        let copy: any CopyDetails
+        init(_ copy: any CopyDetails) { self.copy = copy }
+        var id: ObjectIdentifier { ObjectIdentifier(copy) }
+    }
+
+    /// The copy being edited, or a new one (`copy == nil`) being added.
+    struct CopyEditing: Identifiable {
+        let copy: (any CopyDetails)?
+        var id: String { copy.map { "\(ObjectIdentifier($0).hashValue)" } ?? "new" }
+    }
+
+    /// Every copy, in order: the title's own first, then the extra ones.
+    var copies: [CopyRef] { (title?.allCopies ?? []).map(CopyRef.init) }
+
+    var editingCopy: CopyEditing?
+    /// The only copy, while "Keep it in your history?" is showing.
+    var isConfirmingLastCopyRemoval = false
+
+    func startAddingCopy() { editingCopy = CopyEditing(copy: nil) }
+    func startEditing(copy: any CopyDetails) { editingCopy = CopyEditing(copy: copy) }
+
+    /// Saves the copy editor: a new copy, or changes to an existing one.
+    func saveCopy(_ draft: CopyDraft, editing copy: (any CopyDetails)?) {
+        guard let title else { return }
+        if let copy {
+            appModel.updateCopy(copy, with: draft)
+        } else {
+            appModel.addCopy(draft, to: title)
+        }
+    }
+
+    /// Removes a copy. The last one asks whether to keep the title in history.
+    func removeCopy(_ copy: any CopyDetails) {
+        guard let title else { return }
+        if title.hasSeveralCopies {
+            appModel.deleteCopy(copy, of: title)
+        } else {
+            isConfirmingLastCopyRemoval = true
+        }
+    }
+
+    /// Answers "Keep it in your history?" after removing the last copy.
+    func removeLastCopy(keepingHistory: Bool) {
+        guard let title else { return }
+        appModel.removeFromShelf(title, keepingHistory: keepingHistory && appModel.hasHistory(title))
+    }
+
+    /// "Seasons 1–3 · Living room", or "Loaned to Sam since Oct 3" for a copy's row.
+    static func copyDetail(for copy: any CopyDetails, of title: OwnedTitle) -> String {
+        let seasons = title.isShow ? OwnedTitle.seasonsLabel(copy.ownedSeasons, allSeasons: title.seasonNumbers) : nil
+        let service = copy.format.needsService ? copy.service?.rawValue : nil
+        return [seasons, service, placeText(for: copy)].compactMap { $0 }.joined(separator: " · ")
     }
 
     func setTags(_ tags: [Tag]) {
@@ -249,9 +391,9 @@ final class TitleDetailViewModel {
         appModel.setTags(tags, on: title)
     }
 
-    func markReturned() {
-        guard let title else { return }
-        appModel.markReturned(title)
+    func markReturned(_ copy: (any CopyDetails)? = nil) {
+        guard let copy = copy ?? title?.loanedCopies.first else { return }
+        appModel.markReturned(copy)
     }
 
     /// Checking creates a review the user can rate right away. Unchecking removes it,
@@ -315,6 +457,8 @@ final class TitleDetailViewModel {
     /// "DVD", "Digital · Apple TV", or "Streaming · Netflix" for the top of the screen.
     var formatText: String {
         guard let title else { return "" }
+        // Several copies: "DVD + Digital" (each copy's row has the details).
+        if title.hasSeveralCopies { return title.copySummary }
         return [title.formatName, title.service?.shortName].compactMap { $0 }.joined(separator: " · ")
     }
 
@@ -352,16 +496,27 @@ final class TitleDetailViewModel {
         ]
     }
 
-    /// "Last watched Sep 25, 2024", "Last watched Oct 21, 2026 · 3 times", or "Not watched yet".
+    /// "Last watched Sep 25, 2024", "Last watched Mar 2019 · 3 times",
+    /// "Watched, date unknown", or "Not watched yet".
     static func watchedLabel(for title: OwnedTitle) -> String {
-        guard let date = title.lastWatched else { return "Not watched yet" }
         let count = title.watchCount
-        return count > 1 ? "Last watched \(date.displayText) · \(count) times" : "Last watched \(date.displayText)"
+        guard count > 0 else { return "Not watched yet" }
+        if title.isWatchingShow, let progress = title.seasonProgress {
+            return "Watching · \(progress.watched) of \(progress.total) seasons"
+        }
+        let times = count > 1 ? " · \(count) times" : ""
+        if let watch = title.lastDatedWatch {
+            return "Last watched \(watch.dateText)\(times)"
+        }
+        if let date = title.lastWatched {
+            return "Last watched \(date.displayText)\(times)"
+        }
+        return "Watched, date unknown\(times)"
     }
 
     /// Where a disc physically is: "Shelf", "Living room cabinet", or
     /// "Loaned to Sam since Oct 3, 2026". Nil for digital and streaming.
-    static func placeText(for title: OwnedTitle) -> String? {
+    static func placeText(for title: any CopyDetails) -> String? {
         guard title.format.isPhysical, let location = title.storageLocation else { return nil }
         guard location.role == .loanedOut else { return location.name }
         let who = title.loanedTo.map { "Loaned to \($0)" } ?? location.name
@@ -370,7 +525,7 @@ final class TitleDetailViewModel {
 
     /// "Due back Nov 23, 2026" or "Overdue since Nov 23, 2026" for a loan with
     /// a date. Its own tag, since it doesn't fit on one line with the loan text.
-    static func dueText(for title: OwnedTitle) -> String? {
+    static func dueText(for title: any CopyDetails) -> String? {
         guard title.isLoanedOut, let due = title.loanDueOn else { return nil }
         return "\(title.isLoanOverdue ? "Overdue since" : "Due back") \(due.displayText)"
     }

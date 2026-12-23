@@ -3,11 +3,10 @@
 //  MovieCollection
 //
 //  Purpose: Settings › Family: up to 15 people the user watches with. Add
-//  one, tap to edit their name, age, and color, drag to reorder, swipe to
+//  one, tap to edit their photo, name, age, and color, drag to reorder, swipe to
 //  delete (their ratings and place in past watches go too, after a
-//  confirmation). Also lists the user by their profile name if they opt in,
-//  and turns Tonight's age-based film rating suggestion on or off.
-//  Family data stays on this phone only.
+//  confirmation). Also lists the user by their profile name if they opt in.
+//  Family data syncs through the user's iCloud and is never shared.
 //  Used in: RootTabView (Route.manageFamily), opened from Settings.
 //
 
@@ -80,17 +79,9 @@ struct ManageFamilyView: View {
                 }
             } footer: {
                 if !appModel.familyMembers.isEmpty {
-                    Text("Tap someone to edit them. Drag to reorder. Family names and ages stay on this phone and are never shared.")
+                    Text("Tap someone to edit them. Drag to reorder. Family names, ages, and photos stay in your iCloud account and are never shared with friends.")
                         .font(Theme.Fonts.body(13, relativeTo: .footnote))
                 }
-            }
-
-            Section {
-                Toggle("Suggest film ratings from ages", isOn: $appModel.suggestsRatingsFromAges)
-                    .font(Theme.Fonts.body(16, weight: .semibold))
-            } footer: {
-                Text("On Tonight, picking who's watching suggests ratings that fit the youngest person: G and PG under 13, up to PG-13 under 17.")
-                    .font(Theme.Fonts.body(13, relativeTo: .footnote))
             }
         }
         .readableWidth()
@@ -179,7 +170,7 @@ enum FamilyEditTarget: Identifiable {
     }
 }
 
-/// Add a family member, or edit one's name, age, and color.
+/// Add a family member, or edit one's photo, name, age, and color.
 private struct EditFamilyMemberSheet: View {
     let target: FamilyEditTarget
     /// Asks the list to confirm removing this member.
@@ -190,6 +181,7 @@ private struct EditFamilyMemberSheet: View {
     @State private var name: String
     @State private var ageText: String
     @State private var colorIndex: Int?
+    @State private var photo: Data?
     @FocusState private var isNameFocused: Bool
 
     init(target: FamilyEditTarget, onDelete: @escaping (FamilyMember) -> Void) {
@@ -198,6 +190,7 @@ private struct EditFamilyMemberSheet: View {
         _name = State(initialValue: target.member?.name ?? "")
         _ageText = State(initialValue: target.member?.age.map(String.init) ?? "")
         _colorIndex = State(initialValue: target.member?.colorIndex)
+        _photo = State(initialValue: target.member?.photo)
     }
 
     /// The typed age, or nil if blank. Not a number counts as blank.
@@ -211,14 +204,26 @@ private struct EditFamilyMemberSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    HStack {
-                        Spacer()
+                    HStack(spacing: 18) {
                         FamilyAvatar(
                             initial: name.trimmed.first.map { String($0).uppercased() } ?? "?",
                             colorIndex: chosenColor,
+                            photo: photo,
                             size: 72
                         )
-                        Spacer()
+                        VStack(alignment: .leading, spacing: 8) {
+                            ProfilePhotoButton(hasPhoto: photo != nil) { prepared in
+                                photo = prepared
+                            }
+                            .accessibilityIdentifier("family.photo")
+                            if photo != nil {
+                                Button("Remove photo", role: .destructive) {
+                                    photo = nil
+                                }
+                                .font(Theme.Fonts.body(14, relativeTo: .subheadline))
+                                .tint(Theme.Colors.error)
+                            }
+                        }
                     }
 
                     VStack(alignment: .leading, spacing: 8) {
@@ -236,7 +241,7 @@ private struct EditFamilyMemberSheet: View {
                             .keyboardType(.numberPad)
                             .pillField()
                             .accessibilityIdentifier("family.age")
-                        Text("Used to suggest film ratings on Tonight.")
+                        Text("Shown next to their name.")
                             .font(Theme.Fonts.body(13, relativeTo: .footnote))
                             .foregroundStyle(Theme.Colors.textMuted)
                     }
@@ -291,9 +296,9 @@ private struct EditFamilyMemberSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         if let member = target.member {
-                            appModel.updateFamilyMember(member, name: name, age: age, colorIndex: chosenColor)
+                            appModel.updateFamilyMember(member, name: name, age: age, colorIndex: chosenColor, photo: photo)
                         } else {
-                            appModel.addFamilyMember(named: name, age: age, colorIndex: chosenColor)
+                            appModel.addFamilyMember(named: name, age: age, colorIndex: chosenColor, photo: photo)
                         }
                         dismiss()
                     }

@@ -19,7 +19,7 @@ The app saves the following on your iPhone or iPad:
 - Your name and an optional profile photo that you choose. (On this device only.)
 - The streaming services you select. (On this device only.)
 - Your shelf: titles, formats, services, watch dates, ratings, reviews, your notes, posters you choose, your lists and their notes, and your custom fields.
-- Family members you add: their names, optional ages, who has seen which titles, and their ratings. Family information is never included in exports or shared with friends.
+- Family members you add: their names, optional ages and photos, who has seen which titles, and their ratings. Family information is never included in exports or shared with friends.
 
 **iCloud sync.** If you're signed in to iCloud, your shelf and family members are also kept in your **private** iCloud database (Apple's CloudKit), so they appear on your other devices and come back if you reinstall the app. That database belongs to your Apple Account: Apple stores it under the [Apple privacy policy](https://www.apple.com/legal/privacy/), and neither we nor anyone else can read it. You can see its status in Settings › Data › iCloud sync. To stop syncing, turn off Movie Library under Settings › your name › iCloud. "Delete all data" removes your shelf from this device, your other devices, and iCloud.
 
@@ -50,7 +50,7 @@ Friends uses **Sign in with Apple** and Apple's **iCloud (CloudKit)**. Nothing i
 
 ## Movie search (TMDB)
 
-To find movie details, the app sends what you type, or the text read from a movie case, to the [TMDB API](https://www.themoviedb.org). TMDB receives that search text and your device's IP address, like any web request. When you open a movie you stream, the app also asks TMDB where that movie can be bought, sending the movie's TMDB number and your country (for example "US"). It doesn't receive your name, photo, shelf, or reviews. Where-to-buy data comes from JustWatch through TMDB. The "Own it instead" links open eBay or a store's website in your browser, and what you do there is covered by that site's privacy policy. TMDB's handling of requests is covered by the [TMDB privacy policy](https://www.themoviedb.org/privacy-policy).
+To find movie details, the app sends what you type, or the product name of a scanned barcode, to the [TMDB API](https://www.themoviedb.org). TMDB receives that search text and your device's IP address, like any web request. When you open a movie you stream, the app also asks TMDB where that movie can be bought, sending the movie's TMDB number and your country (for example "US"). It doesn't receive your name, photo, shelf, or reviews. Where-to-buy data comes from JustWatch through TMDB. The "Own it instead" links open eBay or a store's website in your browser, and what you do there is covered by that site's privacy policy. TMDB's handling of requests is covered by the [TMDB privacy policy](https://www.themoviedb.org/privacy-policy).
 
 **Posters.** Movie posters load from TMDB's image server (image.tmdb.org) and are kept on your device. A poster photo you choose yourself is saved only on your device and isn't shared with friends.
 

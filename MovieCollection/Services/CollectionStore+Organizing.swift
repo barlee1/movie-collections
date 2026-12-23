@@ -40,7 +40,7 @@ extension CollectionStore {
 
     /// A disc without a place goes on the Shelf; digital and streaming
     /// copies don't have a physical place. Doesn't save.
-    func settleLocation(of title: OwnedTitle) throws {
+    func settleLocation(of title: any CopyDetails) throws {
         if title.format.isPhysical {
             if title.storageLocation == nil {
                 title.storageLocation = try builtInLocation(.shelf)
@@ -58,11 +58,16 @@ extension CollectionStore {
 
     /// Logs a watch on the given date, with the family members who were there.
     /// `includesYou: false` is a watch only those family members were at.
+    /// `precision` says how much of the date is known; `.unknown` keeps the
+    /// date only to order it among other watches.
     @discardableResult
     func logWatch(
-        of title: OwnedTitle, on date: Date, note: String = "", viewers: [FamilyMember] = [], includesYou: Bool = true
+        of title: OwnedTitle, on date: Date, precision: WatchDatePrecision = .day, note: String = "",
+        viewers: [FamilyMember] = [], includesYou: Bool = true, season: Int? = nil
     ) throws -> WatchEvent {
         let watch = addWatchEvent(to: title, date: date, note: note)
+        watch.setDate(date, precision: precision)
+        watch.season = season
         watch.viewers = viewers
         watch.includesYou = includesYou
         try context.save()
@@ -70,8 +75,10 @@ extension CollectionStore {
     }
 
     /// Changes a watch. Nil `viewers` keeps who was there as it is.
-    func updateWatch(_ watch: WatchEvent, date: Date, note: String, viewers: [FamilyMember]? = nil) throws {
-        watch.date = date
+    func updateWatch(
+        _ watch: WatchEvent, date: Date, precision: WatchDatePrecision = .day, note: String, viewers: [FamilyMember]? = nil
+    ) throws {
+        watch.setDate(date, precision: precision)
         watch.note = note
         if let viewers { watch.viewers = viewers }
         try context.save()
@@ -80,6 +87,21 @@ extension CollectionStore {
     func deleteWatch(_ watch: WatchEvent) throws {
         watch.ownedTitle?.watches.removeAll { $0 === watch }
         context.delete(watch)
+        try context.save()
+    }
+
+    /// Removes the user's watches of one season of a show.
+    func clearWatches(of title: OwnedTitle, season: Int) throws {
+        let watches = title.yourWatches.filter { $0.season == season }
+        title.watches.removeAll { watch in watches.contains { $0 === watch } }
+        for watch in watches { context.delete(watch) }
+        try context.save()
+    }
+
+    /// Saves a show's season count from TMDB. Only saves when it changed.
+    func setSeasonCount(_ count: Int, on title: OwnedTitle) throws {
+        guard title.seasonCount != count else { return }
+        title.seasonCount = count
         try context.save()
     }
 
@@ -150,9 +172,14 @@ extension CollectionStore {
         for title in location.titles {
             title.storageLocation = shelf
         }
+        for copy in location.storedCopies ?? [] {
+            copy.storageLocation = shelf
+        }
         // Loaned discs that were going back here go back to the Shelf instead.
-        for title in try allTitles() where title.locationBeforeLoanID == location.id {
-            title.locationBeforeLoanID = shelf.id
+        for title in try allTitles() {
+            for copy in title.allCopies where copy.locationBeforeLoanID == location.id {
+                copy.locationBeforeLoanID = shelf.id
+            }
         }
         context.delete(location)
         try context.save()
@@ -161,7 +188,7 @@ extension CollectionStore {
     /// Moves a disc somewhere else. Moving it to Loaned out records who has
     /// it, since when, when it's due back (optional), and where it came from.
     func move(
-        _ title: OwnedTitle, to location: StorageLocation, loanedTo borrower: String? = nil,
+        _ title: any CopyDetails, to location: StorageLocation, loanedTo borrower: String? = nil,
         on date: Date = .now, dueBack: Date? = nil
     ) throws {
         if location.role == .loanedOut {
@@ -182,7 +209,7 @@ extension CollectionStore {
     }
 
     /// Brings a loaned disc back to where it was before (or the Shelf).
-    func markReturned(_ title: OwnedTitle) throws {
+    func markReturned(_ title: any CopyDetails) throws {
         let locations = try allLocations()
         let previous = locations.first { $0.id == title.locationBeforeLoanID && $0.role != .loanedOut }
         try move(title, to: previous ?? builtInLocation(.shelf))

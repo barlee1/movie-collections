@@ -44,6 +44,8 @@ final class EditTitleViewModel {
     var service: StreamingService?
     /// DVD, Blu-ray, VHS, or Other, for a physical copy.
     var physicalMedia: PhysicalMedia
+    /// For a show: the seasons this copy covers.
+    var ownedSeasons: [Int]
     /// Where the disc is. Only used for physical copies.
     var location: StorageLocation?
     var loanedTo: String
@@ -77,6 +79,7 @@ final class EditTitleViewModel {
         notes = title.notes
         format = title.format
         physicalMedia = title.physicalMedia
+        ownedSeasons = title.ownedSeasons
         service = title.service
         location = title.storageLocation ?? (title.format.isPhysical ? appModel.location(.shelf) : nil)
         loanedTo = title.loanedTo ?? ""
@@ -101,6 +104,7 @@ final class EditTitleViewModel {
         var kind: TitleKind
         var format: MediaFormat
         var physicalMedia: PhysicalMedia
+        var ownedSeasons: [Int]
         var service: StreamingService?
         var locationID: UUID?
         var loanedTo: String
@@ -117,13 +121,22 @@ final class EditTitleViewModel {
     private var draft: Draft {
         Draft(
             info: [name, yearText, runtimeText, director, castText, genresText, overview, notes], kind: kind,
-            format: format, physicalMedia: physicalMedia, service: service, locationID: location?.id, loanedTo: loanedTo, loanedOn: loanedOn,
+            format: format, physicalMedia: physicalMedia, ownedSeasons: ownedSeasons, service: service, locationID: location?.id, loanedTo: loanedTo, loanedOn: loanedOn,
             dueBack: dueBack, filmRating: filmRating, tagIDs: tags.map(\.id), hasReview: hasReview, rating: rating,
             reviewText: reviewText, customDrafts: customDrafts)
     }
 
     /// Whether anything was changed since editing started.
     var hasChanges: Bool { draft != original }
+
+    /// The show's seasons, as far as the app knows.
+    var seasonNumbers: [Int] {
+        guard kind == .tvShow, let count = title.seasonCount, count > 0 else { return [] }
+        return Array(1...count)
+    }
+
+    /// Shows owned on disc or as a digital purchase record their seasons.
+    var asksForSeasons: Bool { kind == .tvShow && format != .streaming }
 
     var locationOptions: [StorageLocation] { appModel.locations }
     var customFields: [CustomField] { appModel.customFields }
@@ -173,10 +186,16 @@ final class EditTitleViewModel {
         title.overview = overview.trimmed
         title.notes = notes.trimmed
         title.filmRating = filmRating
-        if format.isPhysical { title.physicalMedia = physicalMedia }
-        guard appModel.updateFormat(of: title, format: format, service: service) else { return false }
+        // A title only in the user's history has no format, place, or fields to save.
+        if isOnShelf {
+            if format.isPhysical { title.physicalMedia = physicalMedia }
+            title.ownedSeasons = asksForSeasons ? ownedSeasons.sorted() : []
+            guard appModel.updateFormat(of: title, format: format, service: service) else { return false }
+        } else {
+            guard appModel.saveChanges(to: title) else { return false }
+        }
 
-        if format.isPhysical, let location {
+        if isOnShelf, format.isPhysical, let location {
             let borrower = isLoanedOut ? loanedTo : nil
             let changed =
                 location !== title.storageLocation
@@ -189,7 +208,7 @@ final class EditTitleViewModel {
 
         if tags.map(\.id) != title.sortedTags.map(\.id), !appModel.setTags(tags, on: title) { return false }
 
-        for field in appModel.customFields {
+        for field in appModel.customFields where isOnShelf {
             let draft = customDraft(for: field)
             let value = title.customValue(for: field)
             let current = CustomValueDraft(text: value?.text, number: value?.number, flag: value?.flag, date: value?.date)
@@ -204,8 +223,16 @@ final class EditTitleViewModel {
         return true
     }
 
-    /// Removes the title (and its review) from the shelf.
-    func removeFromShelf() -> Bool {
-        appModel.remove(title)
+    /// False for a title the user has watched or reviewed but doesn't own:
+    /// the form hides how you have it, where it is, and custom fields.
+    var isOnShelf: Bool { title.isOnShelf }
+
+    /// Whether removing should offer to keep its watches and review.
+    var hasHistory: Bool { appModel.hasHistory(title) }
+
+    /// Takes the title off the shelf. With `keepingHistory` its watches and
+    /// review stay (in Watched and Reviewed); otherwise it's deleted with them.
+    func removeFromShelf(keepingHistory: Bool = false) -> Bool {
+        isOnShelf ? appModel.removeFromShelf(title, keepingHistory: keepingHistory) : appModel.remove(title)
     }
 }

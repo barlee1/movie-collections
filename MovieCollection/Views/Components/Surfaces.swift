@@ -79,7 +79,7 @@ extension View {
         VStack(alignment: .leading, spacing: 4) {
             Text("154")
                 .font(Theme.Fonts.heading(32))
-                .foregroundStyle(Theme.Colors.secondary)
+                .foregroundStyle(Theme.Colors.statNumber)
             Text("Movies").font(Theme.Fonts.body(14))
         }
         .cardStyle(background: Theme.Colors.tintSecondary)

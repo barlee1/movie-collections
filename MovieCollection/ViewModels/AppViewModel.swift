@@ -26,15 +26,20 @@ final class AppViewModel {
     /// The bundled movies: always available, even offline.
     private(set) var catalog: [Movie] = []
     private(set) var loadState: LoadState = .loading
-    /// Every title on the shelf, sorted by title.
+    /// Every title on the shelf, sorted by title. This is what the Shelf,
+    /// Tonight, Browse, the export, and the profile stats use.
     private(set) var titles: [OwnedTitle] = []
+    /// Every title, sorted by title: the shelf plus titles the user has
+    /// watched, reviewed, or rated without owning (`isOnShelf == false`).
+    private(set) var everyTitle: [OwnedTitle] = []
     /// The user's tags, A to Z.
     private(set) var tags: [Tag] = []
     /// Places a disc can be, in the user's order. Shelf and Loaned out are always here.
     private(set) var locations: [StorageLocation] = []
     /// The people the user watches with, in the user's order. At most `FamilyMember.limit`.
     private(set) var familyMembers: [FamilyMember] = []
-    /// The user's lists, in their order. Starts with "Want to watch" and "Watched".
+    /// The user's lists, in their order. Starts with "Want to watch". (Watched
+    /// and Reviewed are automatic; see `watchedTitles` and `reviewedTitles`.)
     private(set) var lists: [MovieList] = []
     /// Things the user tracks across every title, in their order.
     private(set) var customFields: [CustomField] = []
@@ -52,14 +57,14 @@ final class AppViewModel {
     /// Movies from TMDB this session (search summaries, replaced by full
     /// details once fetched), by ID, so routes and repeat lookups don't
     /// need the network again.
-    private(set) var fetchedMovies: [Int: Movie] = [:]
+    private(set) var fetchedMovies: [CatalogKey: Movie] = [:]
 
     /// Where-to-buy results this session, by "movieID-region", so revisiting
     /// a detail screen doesn't need the network again.
     @ObservationIgnored private var purchaseOptionsCache: [String: PurchaseOptions] = [:]
 
     @ObservationIgnored private let catalogService: MovieCatalogService
-    @ObservationIgnored private let remoteCatalog: (any RemoteMovieCatalog)?
+    @ObservationIgnored let remoteCatalog: (any RemoteMovieCatalog)?
     @ObservationIgnored private let settings: UserDefaults
     /// Due-back notifications for loaned discs, kept in sync with the shelf.
     @ObservationIgnored let loanReminders: any LoanReminderScheduling
@@ -75,11 +80,9 @@ final class AppViewModel {
         didSet { settings.set(shelfSortFieldID?.uuidString, forKey: Self.shelfSortFieldKey) }
     }
     static let shelfSortFieldKey = "shelfSortFieldID"
-    /// Whether Tonight suggests film ratings from the youngest viewer's age.
-    var suggestsRatingsFromAges: Bool {
-        didSet { settings.set(suggestsRatingsFromAges, forKey: Self.ageSuggestionsKey) }
-    }
-    static let ageSuggestionsKey = "suggestsRatingsFromAges"
+    /// The old "Suggest film ratings from ages" setting, removed in round 4;
+    /// cleared on launch so it doesn't linger.
+    static let legacyAgeSuggestionsKey = "suggestsRatingsFromAges"
     /// Whether the user's own profile is listed with their family members.
     var includesYouInFamily: Bool {
         didSet { settings.set(includesYouInFamily, forKey: Self.includesYouKey) }
@@ -92,6 +95,8 @@ final class AppViewModel {
     static let ownItKey = "showsOwnItSuggestions"
     /// Set once the starter lists were made, so deleting them doesn't bring them back.
     static let starterListsKey = "addedStarterLists"
+    /// Set once the old "Watched" list was turned into watches (round 4).
+    static let movedWatchedListKey = "movedWatchedList"
 
     /// Listens for changes from the user's other devices (see `watchForICloudChanges`).
     @ObservationIgnored private var iCloudChangesTask: Task<Void, Never>?
@@ -127,7 +132,7 @@ final class AppViewModel {
         self.settings = settings
         shelfSortOrder = settings.string(forKey: Self.shelfSortKey).flatMap(ShelfSortOrder.init(rawValue:)) ?? .aToZ
         shelfSortFieldID = settings.string(forKey: Self.shelfSortFieldKey).flatMap(UUID.init(uuidString:))
-        suggestsRatingsFromAges = settings.object(forKey: Self.ageSuggestionsKey) as? Bool ?? true
+        settings.removeObject(forKey: Self.legacyAgeSuggestionsKey)
         includesYouInFamily = settings.object(forKey: Self.includesYouKey) as? Bool ?? true
         showsOwnItSuggestions = settings.object(forKey: Self.ownItKey) as? Bool ?? true
         if let data = settings.data(forKey: Self.profileKey) {
@@ -236,7 +241,6 @@ final class AppViewModel {
         _ = perform("add the starter lists") { try store.addStarterLists() }
         shelfSortOrder = .aToZ
         shelfSortFieldID = nil
-        suggestsRatingsFromAges = true
         includesYouInFamily = true
         showsOwnItSuggestions = true
         saveProfile(.guest)
@@ -265,6 +269,10 @@ final class AppViewModel {
                 try store.addStarterLists()
                 settings.set(true, forKey: Self.starterListsKey)
             }
+            if !settings.bool(forKey: Self.movedWatchedListKey) {
+                try store.moveWatchedListToWatches()
+                settings.set(true, forKey: Self.movedWatchedListKey)
+            }
             // Another device's starter lists or tags may have synced in.
             try store.mergeDuplicates()
             try reloadShelf()
@@ -291,7 +299,8 @@ final class AppViewModel {
     }
 
     private func reloadShelf() throws {
-        titles = try store.allTitles()
+        everyTitle = try store.allTitles()
+        titles = everyTitle.filter(\.isOnShelf)
         // Loans, returns, deleted titles, and deleting everything all land here.
         let loans = LoanReminder.reminders(for: titles)
         let reminders = loanReminders
@@ -312,21 +321,42 @@ final class AppViewModel {
     var movieCount: Int { titles.filter { $0.kind == .movie }.count }
     var tvShowCount: Int { titles.filter { $0.kind == .tvShow }.count }
 
-    /// Reviewed titles, newest review first.
+    /// Reviewed titles, on the shelf or not, newest review first.
     var reviewedTitles: [OwnedTitle] {
-        titles
+        everyTitle
             .filter(\.isReviewed)
             .sorted { ($0.review?.date ?? .distantPast) > ($1.review?.date ?? .distantPast) }
     }
 
-    /// Looks up a shelf title by ID. Returns nil once it has been removed.
+    /// Looks up a title (on the shelf or not) by ID. Returns nil once it has been removed.
     func title(with id: PersistentIdentifier) -> OwnedTitle? {
-        titles.first { $0.persistentModelID == id }
+        everyTitle.first { $0.persistentModelID == id }
     }
 
-    /// Whether a catalog movie is already on the shelf.
-    func isOnShelf(catalogID: Int) -> Bool {
-        titles.contains { $0.catalogID == catalogID }
+    /// Titles the user has watched, on the shelf or not, most recently
+    /// watched first (unknown dates after known ones). The automatic
+    /// "Watched" list.
+    var watchedTitles: [OwnedTitle] {
+        everyTitle.filter(\.isWatched).sorted { first, second in
+            let firstWatch = first.sortedWatches.first
+            let secondWatch = second.sortedWatches.first
+            switch (firstWatch, secondWatch) {
+            case let (a?, b?): return WatchEvent.newestFirst(a, b)
+            case (_?, nil): return true
+            case (nil, _?): return false
+            case (nil, nil): return (first.lastWatched ?? .distantPast) > (second.lastWatched ?? .distantPast)
+            }
+        }
+    }
+
+    /// The user's title for a movie, on the shelf or only in their history.
+    func existingTitle(for movie: Movie) -> OwnedTitle? {
+        everyTitle.first { $0.matches(movie.key) }
+    }
+
+    /// Whether a catalog movie or show is already on the shelf.
+    func isOnShelf(catalogID: Int, kind: TitleKind = .movie) -> Bool {
+        titles.contains { $0.matches(CatalogKey(kind: kind, id: catalogID)) }
     }
 
     /// Bundled catalog movies whose title contains the search text. Instant and offline.
@@ -341,23 +371,28 @@ final class AppViewModel {
     /// Whether live TMDB search is set up (a key is in Secrets.plist).
     var hasOnlineCatalog: Bool { remoteCatalog != nil }
 
-    /// A movie from the bundled catalog or one fetched from TMDB this session.
-    func movie(withID id: Int) -> Movie? {
-        fetchedMovies[id] ?? catalog.first { $0.id == id }
+    /// A movie or show from the bundled catalog or one fetched from TMDB this
+    /// session. The bundled catalog only has movies.
+    func movie(withID id: Int, kind: TitleKind = .movie) -> Movie? {
+        movie(for: CatalogKey(kind: kind, id: id))
     }
 
-    /// Bundled matches first, then TMDB results that aren't already listed.
-    /// Network problems are ignored, so search still works offline.
+    func movie(for key: CatalogKey) -> Movie? {
+        fetchedMovies[key] ?? (key.kind == .movie ? catalog.first { $0.id == key.id } : nil)
+    }
+
+    /// Bundled matches first, then TMDB movies and TV shows that aren't
+    /// already listed. Network problems are ignored, so search still works offline.
     func searchMovies(_ query: String, year: Int? = nil, limit: Int = 8) async -> [Movie] {
         let local = catalogMatches(for: query, limit: limit)
         guard let remoteCatalog, query.trimmed.count >= 2 else { return local }
-        let remote = (try? await remoteCatalog.searchMovies(query.trimmed, year: year)) ?? []
-        // Remember results so a route can open the add form with one by ID.
-        for movie in remote where fetchedMovies[movie.id] == nil {
-            fetchedMovies[movie.id] = movie
+        let remote = (try? await remoteCatalog.searchAll(query.trimmed, year: year)) ?? []
+        // Remember results so a route can open the add form with one by key.
+        for movie in remote where fetchedMovies[movie.key] == nil {
+            fetchedMovies[movie.key] = movie
         }
-        let localIDs = Set(local.map(\.id))
-        return Array((local + remote.filter { !localIDs.contains($0.id) }).prefix(limit))
+        let localKeys = Set(local.map(\.key))
+        return Array((local + remote.filter { !localKeys.contains($0.key) }).prefix(limit))
     }
 
     /// The movie with every detail filled in. Bundled and already-fetched
@@ -365,23 +400,24 @@ final class AppViewModel {
     /// Falls back to the movie as given if TMDB can't be reached.
     func fullDetails(for movie: Movie) async -> Movie {
         guard movie.isSummary else { return movie }
-        if let fetched = fetchedMovies[movie.id], !fetched.isSummary { return fetched }
-        guard let remoteCatalog, let details = try? await remoteCatalog.movieDetails(id: movie.id) else { return movie }
-        fetchedMovies[details.id] = details
+        if let fetched = fetchedMovies[movie.key], !fetched.isSummary { return fetched }
+        guard let remoteCatalog, let details = try? await remoteCatalog.details(for: movie.key) else { return movie }
+        fetchedMovies[details.key] = details
         return details
     }
 
-    /// Keeps a movie for this session, so a route can open the add form with it by ID.
+    /// Keeps a movie for this session, so a route can open the add form with it by key.
     func remember(_ movie: Movie) {
-        if fetchedMovies[movie.id] == nil || fetchedMovies[movie.id]?.isSummary == true {
-            fetchedMovies[movie.id] = movie
+        if fetchedMovies[movie.key] == nil || fetchedMovies[movie.key]?.isSummary == true {
+            fetchedMovies[movie.key] = movie
         }
     }
 
-    /// TMDB's poster path for a movie: "" if TMDB has none, nil if it can't be reached.
-    func posterPath(forCatalogID id: Int) async -> String? {
-        guard let remoteCatalog, let details = try? await remoteCatalog.movieDetails(id: id) else { return nil }
-        fetchedMovies[id] = details
+    /// TMDB's poster path for a movie or show: "" if TMDB has none, nil if it can't be reached.
+    func posterPath(forCatalogID id: Int, kind: TitleKind = .movie) async -> String? {
+        let key = CatalogKey(kind: kind, id: id)
+        guard let remoteCatalog, let details = try? await remoteCatalog.details(for: key) else { return nil }
+        fetchedMovies[key] = details
         return details.posterPath ?? ""
     }
 

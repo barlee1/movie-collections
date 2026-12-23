@@ -20,7 +20,46 @@ extension CollectionStore {
         try context.fetch(FetchDescriptor<MovieList>()).sorted { $0.sortOrder < $1.sortOrder }
     }
 
-    /// Adds "Want to watch" and "Watched", for a brand-new shelf or an upgraded one.
+    /// Round 4: the old "Watched" list becomes real watches with unknown dates,
+    /// since Watched is now an automatic list. Movies on it that aren't on
+    /// the shelf become titles in the user's history. Titles already watched
+    /// get no extra watch, so running this on two devices is harmless.
+    /// Returns how many titles were marked watched.
+    @discardableResult
+    func moveWatchedListToWatches() throws -> Int {
+        let oldLists = try allLists().filter { $0.name.trimmed.lowercased() == "watched" }
+        guard !oldLists.isEmpty else { return 0 }
+        var titles = try allTitles()
+        var marked = 0
+        for list in oldLists {
+            for entry in list.sortedEntries {
+                let title: OwnedTitle
+                if let owned = entry.ownedTitle {
+                    title = owned
+                } else if let catalogID = entry.catalogID,
+                    let existing = titles.first(where: { $0.catalogID == catalogID && $0.kind == entry.kind })
+                {
+                    title = existing
+                } else {
+                    title = OwnedTitle(
+                        catalogID: entry.catalogID, title: entry.title, kind: entry.kind, year: entry.year,
+                        posterPath: entry.posterPath, format: .digital)
+                    title.isOnShelf = false
+                    context.insert(title)
+                    titles.append(title)
+                }
+                guard !title.isWatched else { continue }
+                // The date it was listed only orders it; the watch date is unknown.
+                try logWatch(of: title, on: entry.dateAdded, precision: .unknown)
+                marked += 1
+            }
+            context.delete(list)
+        }
+        try context.save()
+        return marked
+    }
+
+    /// Adds "Want to watch", for a brand-new shelf or an upgraded one.
     func addStarterLists() throws {
         let existing = Set(try allLists().map { $0.name.lowercased() })
         var order = (try allLists().map(\.sortOrder).max() ?? -1) + 1
@@ -59,12 +98,13 @@ extension CollectionStore {
     /// Adds a shelf title to a list. Does nothing if it's already there.
     @discardableResult
     func add(_ title: OwnedTitle, to list: MovieList) throws -> ListEntry? {
-        if list.entries.contains(where: { $0.ownedTitle === title || ($0.catalogID != nil && $0.catalogID == title.catalogID) }) {
+        if list.entries.contains(where: { $0.isFor(title) }) {
             return nil
         }
         let entry = ListEntry(
             title: title.title, year: title.year, catalogID: title.catalogID, posterPath: title.posterPath,
             sortOrder: nextEntryOrder(in: list))
+        entry.kind = title.kind
         context.insert(entry)
         entry.list = list
         entry.ownedTitle = title
@@ -75,13 +115,14 @@ extension CollectionStore {
     /// Adds a movie that isn't on the shelf (or links it, if it is). Does nothing if it's already there.
     @discardableResult
     func add(_ movie: Movie, to list: MovieList) throws -> ListEntry? {
-        if list.entries.contains(where: { $0.catalogID == movie.id }) { return nil }
+        if list.entries.contains(where: { $0.catalogKey == movie.key }) { return nil }
         let entry = ListEntry(
             title: movie.title, year: movie.year, catalogID: movie.id, posterPath: movie.posterPath,
             sortOrder: nextEntryOrder(in: list))
+        entry.kind = movie.kind
         context.insert(entry)
         entry.list = list
-        entry.ownedTitle = try allTitles().first { $0.catalogID == movie.id }
+        entry.ownedTitle = try allTitles().first { $0.matches(movie.key) }
         try context.save()
         return entry
     }
@@ -107,9 +148,9 @@ extension CollectionStore {
 
     /// Links list entries for movies the user just added to the shelf ("Got it").
     func linkListEntries(to title: OwnedTitle) throws {
-        guard let catalogID = title.catalogID else { return }
+        guard let key = title.catalogKey else { return }
         let entries = try context.fetch(FetchDescriptor<ListEntry>())
-        for entry in entries where entry.ownedTitle == nil && entry.catalogID == catalogID {
+        for entry in entries where entry.ownedTitle == nil && entry.catalogKey == key {
             entry.ownedTitle = title
         }
     }

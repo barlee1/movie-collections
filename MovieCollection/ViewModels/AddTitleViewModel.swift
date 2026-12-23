@@ -39,6 +39,14 @@ final class AddTitleViewModel {
     /// Where a new disc goes. Nil means the Shelf.
     /// DVD, Blu-ray, VHS, or Other, for a physical copy.
     var physicalMedia: PhysicalMedia = .dvd
+    /// For a show: the seasons this copy covers.
+    var ownedSeasons: [Int] = []
+
+    /// The picked show's seasons from TMDB, or empty if they aren't known.
+    var seasonNumbers: [Int] { linkedMovie?.trackedSeasons.map(\.number) ?? [] }
+
+    /// Shows owned on disc or as a digital purchase record their seasons.
+    var asksForSeasons: Bool { kind == .tvShow && format != .streaming }
     var location: StorageLocation?
     var loanedTo = ""
     var loanedOn = Date.now
@@ -105,7 +113,7 @@ final class AddTitleViewModel {
         defer { isLoadingDetails = false }
         let full = await appModel.fullDetails(for: summary)
         // Skip it if the user has picked something else or retyped the title meanwhile.
-        guard !full.isSummary, pickedMovie?.id == summary.id, title == summary.title else { return }
+        guard !full.isSummary, pickedMovie?.key == summary.key, title == summary.title else { return }
         pick(full)
     }
 
@@ -113,7 +121,7 @@ final class AddTitleViewModel {
     func pick(_ movie: Movie) {
         pickedMovie = movie
         title = movie.title
-        kind = .movie
+        kind = movie.kind
         yearText = movie.year.map(String.init) ?? ""
         runtimeText = movie.runtime.map(String.init) ?? ""
         director = movie.director
@@ -129,9 +137,44 @@ final class AddTitleViewModel {
         return pickedMovie
     }
 
-    var isAlreadyOnShelf: Bool {
-        guard let linkedMovie else { return false }
-        return appModel.isOnShelf(catalogID: linkedMovie.id)
+    /// Marks the picked movie watched without putting it on the shelf, with
+    /// an unknown date. Returns the watch, so the form can ask when it was.
+    func markWatchedWithoutOwning() -> WatchEvent? {
+        guard let pickedMovie else { return nil }
+        return appModel.markWatched(pickedMovie)
+    }
+
+    /// Saves the date from the "When did you watch it?" sheet.
+    func saveDate(_ date: Date, precision: WatchDatePrecision, for watch: WatchEvent) {
+        guard precision != .unknown else { return }
+        appModel.updateWatch(watch, date: date, precision: precision, note: watch.note)
+    }
+
+    /// The shelf title this would duplicate: the same TMDB title, or for a
+    /// hand-typed one, the same title and year.
+    var existingMatch: DuplicateFinder.Match? {
+        guard !title.trimmed.isEmpty else { return nil }
+        return appModel.duplicate(key: linkedMovie?.key, title: title.trimmed, year: year, kind: linkedMovie?.kind ?? kind)
+    }
+
+    var isAlreadyOnShelf: Bool { existingMatch != nil }
+
+    /// The copy being added, as the form describes it.
+    var copyDraft: CopyDraft {
+        CopyDraft(
+            format: format, physicalMedia: physicalMedia, service: service,
+            ownedSeasons: asksForSeasons ? ownedSeasons : [], location: format.isPhysical ? location : nil)
+    }
+
+    /// Adds the form's format, place, and seasons as another copy of a title
+    /// the user already has. Returns that title's ID.
+    func addAsCopy(to existing: OwnedTitle) -> PersistentIdentifier? {
+        guard canSave, appModel.addCopy(copyDraft, to: existing) != nil else { return nil }
+        if !tags.isEmpty {
+            let merged = existing.tags + tags.filter { tag in !existing.tags.contains { $0.id == tag.id } }
+            appModel.setTags(merged, on: existing)
+        }
+        return existing.persistentModelID
     }
 
     // MARK: - Validation
@@ -161,7 +204,8 @@ final class AddTitleViewModel {
         let newTitle = OwnedTitle(
             catalogID: linkedMovie?.id,
             title: title.trimmed,
-            kind: kind,
+            // A TMDB ID only means something with the kind it came from.
+            kind: linkedMovie?.kind ?? kind,
             genres: Self.list(genresText),
             overview: linkedMovie?.overview ?? "",
             year: year,
@@ -175,6 +219,10 @@ final class AddTitleViewModel {
             service: service,
             lastWatched: hasWatched ? lastWatched : nil
         )
+        if let linkedMovie, linkedMovie.kind == .tvShow, !linkedMovie.seasons.isEmpty {
+            newTitle.seasonCount = linkedMovie.trackedSeasons.count
+        }
+        if asksForSeasons { newTitle.ownedSeasons = ownedSeasons.sorted() }
         newTitle.notes = notes.trimmed
         newTitle.physicalMedia = physicalMedia
         guard appModel.add(newTitle) else { return nil }

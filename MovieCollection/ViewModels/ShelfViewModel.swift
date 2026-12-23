@@ -174,18 +174,21 @@ final class ShelfViewModel {
     private func matches(_ title: OwnedTitle) -> Bool {
         switch seen {
         case .all: break
-        case .notWatched: if title.isWatched { return false }
-        case .watched: if !title.isWatched { return false }
+        case .notWatched: if title.isFullyWatched { return false }
+        case .watched: if !title.isFullyWatched { return false }
         }
-        if !filters.formats.isEmpty, !filters.formats.contains(title.format) { return false }
+        // Any copy counts: a DVD with a digital copy shows under both.
+        let copies = title.allCopies
+        if !filters.formats.isEmpty, !copies.contains(where: { filters.formats.contains($0.format) }) { return false }
         if !filters.services.isEmpty {
-            guard let service = title.service, filters.services.contains(service) else { return false }
+            guard copies.contains(where: { $0.service.map(filters.services.contains) ?? false }) else { return false }
         }
         if !filters.ratings.isEmpty {
             guard let rating = title.filmRating, filters.ratings.contains(rating) else { return false }
         }
         if !filters.locationIDs.isEmpty {
-            guard let location = title.storageLocation, filters.locationIDs.contains(location.id) else { return false }
+            guard copies.contains(where: { $0.storageLocation.map { filters.locationIDs.contains($0.id) } ?? false })
+            else { return false }
         }
         if !filters.tagIDs.isEmpty, !title.tags.contains(where: { filters.tagIDs.contains($0.id) }) { return false }
         if filters.notSeenByYou, appModel.familyYou != nil, title.isWatched { return false }
@@ -207,7 +210,7 @@ final class ShelfViewModel {
         let search = text.trimmed
         guard !search.isEmpty else { return true }
         let fields =
-            [title.title, title.director, title.year.map(String.init) ?? "", title.notes, title.overview, title.formatName]
+            [title.title, title.director, title.year.map(String.init) ?? "", title.notes, title.overview, title.copySummary]
             + title.cast + title.genres + title.tags.map(\.name)
         return fields.contains { $0.localizedStandardContains(search) }
     }
@@ -251,14 +254,15 @@ final class ShelfViewModel {
             case .aToZ:
                 return alphabetical(first, second)
             case .lastWatched:
-                // Never-watched titles first, then the longest since watching.
-                switch (first.lastWatched, second.lastWatched) {
-                case (nil, nil): return alphabetical(first, second)
-                case (nil, _): return true
-                case (_, nil): return false
-                case let (firstDate?, secondDate?):
-                    return firstDate == secondDate ? alphabetical(first, second) : firstDate < secondDate
+                // Never-watched titles first, then the longest since watching,
+                // then titles watched on a date nobody remembers.
+                let firstTier = first.lastWatched != nil ? 1 : (first.isWatched ? 2 : 0)
+                let secondTier = second.lastWatched != nil ? 1 : (second.isWatched ? 2 : 0)
+                if firstTier != secondTier { return firstTier < secondTier }
+                if let firstDate = first.lastWatched, let secondDate = second.lastWatched, firstDate != secondDate {
+                    return firstDate < secondDate
                 }
+                return alphabetical(first, second)
             case .recentlyAdded:
                 return first.dateAdded == second.dateAdded ? alphabetical(first, second) : first.dateAdded > second.dateAdded
             case .yourRating:
@@ -317,7 +321,8 @@ final class ShelfViewModel {
     }
 
     /// The details line on a shelf card: year, then the user's stars if reviewed
-    /// (otherwise the film rating), then the service.
+    /// (otherwise the film rating), then the service. Shows add the seasons
+    /// owned ("Seasons 1–5") and where the user is ("Up to S4").
     static func meta(for title: OwnedTitle) -> String {
         let ratingPart: String? =
             if let review = title.review {
@@ -328,7 +333,10 @@ final class ShelfViewModel {
         let parts: [String?] = [
             title.year.map(String.init),
             ratingPart,
-            title.format == .dvd ? nil : title.service?.shortName,
+            title.allCopies.lazy.compactMap { $0.format == .dvd ? nil : $0.service?.shortName }.first
+                ?? (title.format == .dvd ? nil : title.service?.shortName),
+            title.ownedSeasonsLabel,
+            title.nextSeason.map { "Up to S\($0)" },
         ]
         return parts.compactMap { $0 }.joined(separator: " · ")
     }
@@ -337,7 +345,7 @@ final class ShelfViewModel {
 
     /// Services on the shelf plus the user's subscriptions.
     var serviceOptions: [StreamingService] {
-        let used = Set(appModel.titles.compactMap(\.service)).union(appModel.subscriptions)
+        let used = Set(appModel.titles.flatMap { $0.allCopies.compactMap(\.service) }).union(appModel.subscriptions)
         return StreamingService.allCases.filter(used.contains)
     }
 

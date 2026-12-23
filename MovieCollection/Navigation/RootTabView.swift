@@ -192,19 +192,21 @@ struct RootTabView: View {
                     router.pop(2)
                 }
             }
+        case .smartList(let kind):
+            SmartListView(kind: kind)
         case .list(let id):
             if let list = appModel.lists.first(where: { $0.id == id }) {
                 ListDetailView(list: list)
             }
         case .reviews(let highlightedID):
             ReviewsView(highlightedTitleID: highlightedID, isPushed: true)
-        case .addTitle(let prefillMovieID):
+        case .addTitle(let prefill):
             AddTitleView(
                 appModel: appModel,
-                prefill: prefillMovieID.flatMap(appModel.movie(withID:))
+                prefill: prefill.flatMap(appModel.movie(for:))
             )
-        case .scanCover:
-            ScanCoverView(appModel: appModel)
+        case .scanBarcode:
+            ScanBarcodeView(appModel: appModel)
         case .importSpreadsheet:
             SpreadsheetImportView(appModel: appModel)
         case .importLetterboxd:

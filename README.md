@@ -58,7 +58,7 @@ Get a free TMDB token at [themoviedb.org › Settings › API](https://www.themo
 - Filters for format, service, film rating, location, tags, family, and your own custom fields; sort A to Z, by last watched, recently added, your rating, or a custom field.
 
 **Adding and editing titles**
-- **Scan a case:** the barcode on the back (looked up on UPCitemdb) or the title on the front (read on the device with Vision).
+- **Scan barcodes:** point the camera at the barcode on each case (looked up on UPCitemdb). A pop-up shows the movie with Add or Cancel, then the camera is ready for the next case.
 - **Import** a spreadsheet (CSV) or a Letterboxd export, or **type it in** with catalog autofill.
 - **Edit** everything: title, type, year, runtime, director, cast, genres, overview, notes, film rating, format, location, tags, custom fields, and your review.
 
@@ -98,7 +98,7 @@ supabase/                Sign in with Apple revoke function (server-side only)
 - **MVVM.** Views stay thin, and each screen's state and logic lives in its view model. `AppViewModel` is the one place that changes saved data. It saves through `CollectionStore`, then refreshes, so every screen updates.
 - **Versioned data.** SwiftData models are versioned (`SchemaV1` to `SchemaV8`) with a `SchemaMigrationPlan`, so updates upgrade an existing shelf instead of losing it. Version 7 added movie notes and made the models iCloud-ready. See `Models/SchemaVersions.swift`.
 - **iCloud sync.** `CollectionStore.makeAppContainer` opens the store with the private CloudKit database, falling back to on-device only. `CollectionStore+Sync` merges duplicate starter lists, tags, and locations made on two devices.
-- **Swift concurrency.** Default MainActor isolation, async/await for network and CloudKit, and `@concurrent` work for loading the catalog and reading covers.
+- **Swift concurrency.** Default MainActor isolation, async/await for network and CloudKit, and `@concurrent` work for loading the catalog and reading barcodes in photos.
 
 ## Docs
 

@@ -25,19 +25,109 @@ extension AppViewModel {
 
     // MARK: - Watch history
 
+    /// Logs a watch. `precision: .unknown` is the one-tap "Watched": the
+    /// date only orders it until the user says when (see WatchDateSheet).
     @discardableResult
     func logWatch(
-        of title: OwnedTitle, on date: Date = .now, note: String = "", viewers: [FamilyMember] = [], includesYou: Bool = true
+        of title: OwnedTitle, on date: Date = .now, precision: WatchDatePrecision = .day, note: String = "",
+        viewers: [FamilyMember] = [], includesYou: Bool = true
     ) -> Bool {
         perform("log that watch") {
-            try store.logWatch(of: title, on: min(date, .now), note: note, viewers: viewers, includesYou: includesYou)
+            try store.logWatch(
+                of: title, on: min(date, .now), precision: precision, note: note, viewers: viewers, includesYou: includesYou)
         }
+    }
+
+    /// Logs one season of a show as watched, with an unknown date (it can be
+    /// set from the season's menu or the watch history). Returns the watch.
+    @discardableResult
+    func logSeasonWatch(of title: OwnedTitle, season: Int) -> WatchEvent? {
+        var watch: WatchEvent?
+        perform("log that season") {
+            watch = try store.logWatch(of: title, on: .now, precision: .unknown, season: season)
+        }
+        return watch
+    }
+
+    /// Removes the user's watches of one season.
+    @discardableResult
+    func clearWatches(of title: OwnedTitle, season: Int) -> Bool {
+        perform("remove that season's watches") { try store.clearWatches(of: title, season: season) }
+    }
+
+    /// Updates a show's season count from TMDB, so a new season shows up
+    /// (and a show watched to the end becomes Watching again).
+    func refreshSeasons(of title: OwnedTitle) async {
+        guard title.isShow, let id = title.catalogID, let remoteCatalog,
+            let details = try? await remoteCatalog.tvDetails(id: id)
+        else { return }
+        remember(details)
+        let count = details.trackedSeasons.count
+        guard count > 0 else { return }
+        perform("update the seasons") { try store.setSeasonCount(count, on: title) }
     }
 
     /// Nil `viewers` keeps who was there as it is.
     @discardableResult
-    func updateWatch(_ watch: WatchEvent, date: Date, note: String, viewers: [FamilyMember]? = nil) -> Bool {
-        perform("update that watch") { try store.updateWatch(watch, date: min(date, .now), note: note, viewers: viewers) }
+    func updateWatch(
+        _ watch: WatchEvent, date: Date, precision: WatchDatePrecision = .day, note: String, viewers: [FamilyMember]? = nil
+    ) -> Bool {
+        perform("update that watch") {
+            try store.updateWatch(watch, date: min(date, .now), precision: precision, note: note, viewers: viewers)
+        }
+    }
+
+    // MARK: - Titles off the shelf
+
+    /// The user's title for a movie, creating an off-shelf one if they don't
+    /// have it yet, so it can be watched, reviewed, or listed without owning it.
+    func historyTitle(for movie: Movie) -> OwnedTitle? {
+        if let existing = existingTitle(for: movie) { return existing }
+        var created: OwnedTitle?
+        _ = perform("save \(movie.title)") {
+            let title = store.insertOffShelf(movie)
+            try store.linkListEntries(to: title)
+            try store.save()
+            created = title
+        }
+        return created
+    }
+
+    /// Marks a movie watched, on the shelf or not, with an unknown date.
+    /// Returns the watch so the caller can ask when it was.
+    @discardableResult
+    func markWatched(_ movie: Movie) -> WatchEvent? {
+        guard let title = historyTitle(for: movie) else { return nil }
+        guard logWatch(of: title, precision: .unknown) else { return nil }
+        // Unknown-date watches sort last, newest logged first.
+        return title.sortedWatches.first { !$0.isDateKnown }
+    }
+
+    /// Saves a review of a movie, on the shelf or not.
+    @discardableResult
+    func review(_ movie: Movie, rating: Double, text: String = "") -> OwnedTitle? {
+        guard let title = historyTitle(for: movie), saveReview(for: title, rating: rating, text: text) else { return nil }
+        return title
+    }
+
+    /// Whether removing this title should ask "Keep it in your history?":
+    /// it has watches, a review, or family ratings worth keeping.
+    func hasHistory(_ title: OwnedTitle) -> Bool {
+        title.isWatched || title.isReviewed || !title.familyRatings.isEmpty || !title.watches.isEmpty
+    }
+
+    /// Takes a title off the shelf. With `keepingHistory`, its watches and
+    /// review stay (and it stays in Watched and Reviewed); otherwise it's deleted.
+    @discardableResult
+    func removeFromShelf(_ title: OwnedTitle, keepingHistory: Bool) -> Bool {
+        guard keepingHistory else { return remove(title) }
+        return perform("remove \(title.title)") { try store.moveOffShelf(title) }
+    }
+
+    /// Puts a title from the user's history on the shelf. Its history stays.
+    @discardableResult
+    func addToShelf(_ title: OwnedTitle, format: MediaFormat, service: StreamingService? = nil) -> Bool {
+        perform("add \(title.title)") { try store.moveOnShelf(title, format: format, service: service) }
     }
 
     @discardableResult
@@ -93,11 +183,11 @@ extension AppViewModel {
     /// due back. A due date asks for notification permission the first time.
     @discardableResult
     func move(
-        _ title: OwnedTitle, to location: StorageLocation, loanedTo borrower: String? = nil,
+        _ title: any CopyDetails, to location: StorageLocation, loanedTo borrower: String? = nil,
         on date: Date = .now, dueBack: Date? = nil
     ) -> Bool {
         let isLoan = location.role == .loanedOut
-        let moved = perform("move \(title.title)") {
+        let moved = perform("move that copy") {
             try store.move(title, to: location, loanedTo: borrower, on: date, dueBack: isLoan ? dueBack : nil)
         }
         if moved, isLoan, dueBack != nil {
@@ -113,13 +203,13 @@ extension AppViewModel {
     }
 
     @discardableResult
-    func markReturned(_ title: OwnedTitle) -> Bool {
-        perform("mark \(title.title) returned") { try store.markReturned(title) }
+    func markReturned(_ title: any CopyDetails) -> Bool {
+        perform("mark it returned") { try store.markReturned(title) }
     }
 
-    /// Titles currently loaned out, oldest loan first.
+    /// Titles with a copy loaned out, oldest loan first.
     var loanedOutTitles: [OwnedTitle] {
-        titles.filter(\.isLoanedOut).sorted { ($0.loanedOn ?? .distantPast) < ($1.loanedOn ?? .distantPast) }
+        titles.filter(\.hasLoanedCopy).sorted { ($0.oldestLoan ?? .distantPast) < ($1.oldestLoan ?? .distantPast) }
     }
 
     // MARK: - Tags

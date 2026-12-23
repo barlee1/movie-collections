@@ -49,8 +49,8 @@ struct MovieCollectionApp: App {
             settings: settings,
             // UI tests never schedule real notifications.
             loanReminders: isUITesting ? NoLoanReminders() : SystemLoanReminders(),
-            // UI tests stay offline, so barcodes aren't looked up.
-            barcodeLookup: isUITesting ? nil : UPCItemDBClient()
+            // UI tests stay offline and only know the sample barcode.
+            barcodeLookup: isUITesting ? FakeBarcodeLookup.sample : UPCItemDBClient()
         )
         if startsWithSampleShelf {
             appModel.setProfile(.sample)

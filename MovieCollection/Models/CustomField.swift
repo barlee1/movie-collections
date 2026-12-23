@@ -7,7 +7,7 @@
 //  title can have one value for it. Stays on the phone and isn't shared.
 //  Used in: Settings › Organizing › Custom fields, the detail screen, the
 //  Edit form, the Shelf filter, and spreadsheet import and export.
-//  Part of SchemaV8 (see SchemaVersions.swift); the app uses the typealiases.
+//  Part of SchemaV9 (see SchemaVersions.swift); the app uses the typealiases.
 //
 
 import Foundation
@@ -45,7 +45,7 @@ nonisolated enum CustomFieldKind: String, Codable, CaseIterable, Identifiable, S
     }
 }
 
-extension SchemaV8 {
+extension SchemaV9 {
     @Model
     final class CustomField {
         var id: UUID = UUID()
@@ -56,7 +56,7 @@ extension SchemaV8 {
         /// Position in Settings, the detail screen, and the Edit form.
         var sortOrder: Int = 0
 
-        @Relationship(deleteRule: .cascade, originalName: "values", inverse: \CustomFieldValue.field)
+        @Relationship(deleteRule: .cascade, inverse: \CustomFieldValue.field)
         var storedValues: [CustomFieldValue]? = []
         /// `storedValues`, never nil. (iCloud sync needs the stored relationship to be optional.)
         var values: [CustomFieldValue] {
@@ -78,6 +78,8 @@ extension SchemaV8 {
     final class CustomFieldValue {
         var field: CustomField?
         var ownedTitle: OwnedTitle?
+        /// Set instead of `ownedTitle` for a value on one of a title's extra copies.
+        var copy: TitleCopy?
         /// Text and Choice fields.
         var text: String?
         var number: Double?
@@ -88,7 +90,7 @@ extension SchemaV8 {
     }
 }
 
-extension SchemaV8.CustomFieldValue {
+extension SchemaV9.CustomFieldValue {
     /// The value as shown on the detail screen, e.g. "Yes", "$19.99" style numbers, or "Nov 9, 2026".
     /// Nil when there's nothing to show.
     var displayText: String? {
@@ -118,7 +120,7 @@ extension SchemaV8.CustomFieldValue {
     }
 }
 
-extension SchemaV8.OwnedTitle {
+extension SchemaV9.OwnedTitle {
     /// This title's value for a field, if it has one.
     func customValue(for field: CustomField) -> CustomFieldValue? {
         customValues.first { $0.field?.id == field.id }

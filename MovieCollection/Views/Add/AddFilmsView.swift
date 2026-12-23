@@ -22,8 +22,8 @@ struct AddFilmsView: View {
 
     private let options: [Option] = [
         Option(
-            title: "Scan a case", body: "Scan the barcode on the back, or the title on the front. Or pick a photo.", systemImage: "barcode.viewfinder",
-            route: .scanCover),
+            title: "Scan barcodes", body: "Scan the barcode on the back of each case, one after another.", systemImage: "barcode.viewfinder",
+            route: .scanBarcode),
         Option(
             title: "Import a spreadsheet", body: "Bring in a whole collection from a CSV file in one go.", systemImage: "tablecells", route: .importSpreadsheet),
         Option(

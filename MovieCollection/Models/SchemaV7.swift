@@ -7,7 +7,7 @@
 //  VHS, or Other). Frozen so SwiftData can read an older store and upgrade
 //  it; never change these. The app itself uses the newest version through
 //  the typealiases in SchemaVersions.swift.
-//  Used in: RewindClubMigrationPlan.
+//  Used in: LegacyMigrationPlan.
 //
 
 import Foundation

@@ -119,11 +119,11 @@ extension AppViewModel {
     /// they aren't asked about again. Does nothing without a TMDB key.
     func fillMissingPosters(limit: Int = 40) async {
         guard hasOnlineCatalog else { return }
-        let missing = titles.filter { $0.catalogID != nil && $0.posterPath == nil && $0.kind == .movie }.prefix(limit)
+        let missing = titles.filter { $0.catalogID != nil && $0.posterPath == nil }.prefix(limit)
         for title in missing {
             guard let catalogID = title.catalogID else { continue }
             // An empty path means "asked, and there isn't one". A failed lookup stays nil to try again later.
-            guard let path = await posterPath(forCatalogID: catalogID) else { continue }
+            guard let path = await posterPath(forCatalogID: catalogID, kind: title.kind) else { continue }
             _ = perform("save the poster") { try store.setPosterPath(path, on: title) }
         }
     }

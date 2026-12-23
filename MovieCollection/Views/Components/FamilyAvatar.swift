@@ -2,7 +2,8 @@
 //  FamilyAvatar.swift
 //  MovieCollection
 //
-//  Purpose: A family member's colored circle with their initial, and a
+//  Purpose: A family member's photo in a ring of their color (or a colored
+//  circle with their initial when there's no photo), and a
 //  toggleable chip with the circle and name for picking who's watching.
 //  The chip also works for the user's own profile (their photo and name).
 //  Used in: Settings › Family, the detail screen's Family section, the watch
@@ -10,22 +11,27 @@
 //
 
 import SwiftUI
+import UIKit
 
 /// A colored circle with a family member's initial.
 struct FamilyAvatar: View {
     let initial: String
     let colorIndex: Int
+    /// Their photo, if one was added. Shown inside a ring of their color.
+    var photo: Data?
     var size: CGFloat = 36
 
     init(member: FamilyMember, size: CGFloat = 36) {
         self.initial = member.initial
         self.colorIndex = member.colorIndex
+        self.photo = member.photo
         self.size = size
     }
 
-    init(initial: String, colorIndex: Int, size: CGFloat = 36) {
+    init(initial: String, colorIndex: Int, photo: Data? = nil, size: CGFloat = 36) {
         self.initial = initial
         self.colorIndex = colorIndex
+        self.photo = photo
         self.size = size
     }
 
@@ -33,13 +39,27 @@ struct FamilyAvatar: View {
 
     var body: some View {
         let colors = TagPalette.colors(colorIndex)
-        Text(initial)
-            .font(Theme.Fonts.heading(size * 0.45 * scale, relativeTo: .body))
-            .foregroundStyle(colors.text)
-            .frame(width: size * scale, height: size * scale)
-            .background(colors.fill, in: Circle())
-            .overlay(Circle().strokeBorder(Theme.Colors.divider))
-            .accessibilityHidden(true)
+        let side = size * scale
+        Group {
+            if let photo, let image = UIImage(data: photo) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: side, height: side)
+                    .clipShape(Circle())
+                    // The ring keeps each person's color, so photos still match
+                    // their chips and the "Seen by" dots.
+                    .overlay(Circle().strokeBorder(colors.fill, lineWidth: max(2, side * 0.08)))
+            } else {
+                Text(initial)
+                    .font(Theme.Fonts.heading(size * 0.45 * scale, relativeTo: .body))
+                    .foregroundStyle(colors.text)
+                    .frame(width: side, height: side)
+                    .background(colors.fill, in: Circle())
+            }
+        }
+        .overlay(Circle().strokeBorder(Theme.Colors.divider))
+        .accessibilityHidden(true)
     }
 }
 

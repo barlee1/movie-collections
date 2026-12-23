@@ -23,7 +23,7 @@ struct DetailCheckOffTests {
         return (detail, title)
     }
 
-    @Test("Checking Watched sets today's date; unchecking clears it")
+    @Test("Checking Watched saves a watch with an unknown date, then asks when; unchecking clears it")
     func watched() async throws {
         let (detail, apollo) = try await makeDetail(for: "Apollo 13")
         #expect(!detail.isWatched)
@@ -31,7 +31,18 @@ struct DetailCheckOffTests {
 
         detail.setWatched(true)
         #expect(detail.isWatched)
-        #expect(Calendar.current.isDateInToday(try #require(apollo.lastWatched)))
+        #expect(apollo.lastWatched == nil, "No made-up date")
+        #expect(detail.watchedLabel == "Watched, date unknown")
+        let watch = try #require(detail.datingWatch, "The date sheet opens")
+        #expect(watch.datePrecision == .unknown)
+
+        // Skipping ("Don't know") keeps it unknown; picking a month saves that.
+        detail.saveDate(.now, precision: .unknown, for: watch)
+        #expect(watch.datePrecision == .unknown)
+        detail.saveDate(.calendarDate(2019, 3, 14), precision: .month, for: watch)
+        #expect(watch.datePrecision == .month)
+        #expect(apollo.lastWatched == Calendar.current.date(from: DateComponents(year: 2019, month: 3, day: 1)))
+        #expect(detail.watchedLabel == "Last watched \(watch.dateText)")
 
         detail.setWatched(false)
         #expect(!detail.isWatched)

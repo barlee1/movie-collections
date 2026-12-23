@@ -6,7 +6,7 @@
 //  custom one such as "Living room cabinet". Shelf and Loaned out are built
 //  in: they can be renamed but not deleted, since the app relies on them.
 //  Used in: OwnedTitle, CollectionStore, the edit and add forms, Settings › Locations.
-//  Part of SchemaV8 (see SchemaVersions.swift); the app uses the StorageLocation typealias.
+//  Part of SchemaV9 (see SchemaVersions.swift); the app uses the StorageLocation typealias.
 //
 
 import Foundation
@@ -25,7 +25,7 @@ nonisolated enum BuiltInLocation: String, Codable, CaseIterable, Sendable {
     }
 }
 
-extension SchemaV8 {
+extension SchemaV9 {
     @Model
     final class StorageLocation {
         /// Stable across renames, so a loaned disc remembers where to go back to.
@@ -36,8 +36,11 @@ extension SchemaV8 {
         /// Set for Shelf and Loaned out; nil for locations the user made.
         var role: BuiltInLocation?
 
-        @Relationship(deleteRule: .nullify, originalName: "titles", inverse: \OwnedTitle.storageLocation)
+        @Relationship(deleteRule: .nullify, inverse: \OwnedTitle.storageLocation)
         var storedTitles: [OwnedTitle]? = []
+        /// Extra copies kept here (a title's first copy is in `storedTitles`).
+        @Relationship(deleteRule: .nullify, inverse: \TitleCopy.storageLocation)
+        var storedCopies: [TitleCopy]? = []
         /// `storedTitles`, never nil. (iCloud sync needs the stored relationship to be optional.)
         var titles: [OwnedTitle] {
             get { storedTitles ?? [] }
@@ -53,4 +56,9 @@ extension SchemaV8 {
 
         var isBuiltIn: Bool { role != nil }
     }
+}
+
+extension SchemaV9.StorageLocation {
+    /// How many discs are here: titles' own first copies plus extra copies.
+    var discCount: Int { titles.filter(\.isOnShelf).count + (storedCopies ?? []).count }
 }

@@ -5,7 +5,7 @@
 //  Purpose: How much of the shelf the user has watched, e.g. "Watched 11 of 30",
 //  as a rounded bar that animates as titles are checked off. Built as a
 //  ProgressViewStyle, so VoiceOver reads it as a progress indicator.
-//  Used in: ShelfView, ProfileView.
+//  Used in: ShelfView, ProfileView, SeasonGrid.
 //
 
 import SwiftUI
@@ -13,6 +13,8 @@ import SwiftUI
 struct WatchProgressBar: View {
     let watched: Int
     let total: Int
+    /// What's being counted, for VoiceOver ("titles" or "seasons").
+    var noun = "titles"
 
     private var fraction: Double {
         total > 0 ? Double(watched) / Double(total) : 0
@@ -35,7 +37,7 @@ struct WatchProgressBar: View {
         .progressViewStyle(.pillBar)
         .animation(.snappy(duration: 0.4), value: watched)
         .animation(.snappy(duration: 0.4), value: total)
-        .accessibilityLabel("Watched \(watched) of \(total) titles")
+        .accessibilityLabel("Watched \(watched) of \(total) \(noun)")
     }
 }
 

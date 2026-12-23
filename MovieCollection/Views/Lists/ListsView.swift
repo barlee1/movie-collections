@@ -2,9 +2,10 @@
 //  ListsView.swift
 //  MovieCollection
 //
-//  Purpose: The Lists tab: every list the user has made, like "Want to
-//  watch", "Watched", or "Show Babe these movies", with a count and its
-//  first posters. Make a new list, drag to reorder, swipe to delete.
+//  Purpose: The Lists tab: the automatic Watched and Reviewed lists, then
+//  every list the user has made, like "Want to watch" or "Show Babe these
+//  movies", with a count and its first posters. Make a new list, drag to
+//  reorder, swipe to delete.
 //  Used in: RootTabView (Lists tab).
 //
 
@@ -38,6 +39,23 @@ struct ListsView: View {
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: 4, leading: Theme.Spacing.page, bottom: 8, trailing: Theme.Spacing.page))
+            }
+
+            // Automatic lists first; they fill themselves and can't be edited.
+            Section {
+                ForEach(SmartList.allCases) { kind in
+                    Button {
+                        router.push(.smartList(kind))
+                    } label: {
+                        smartRow(for: kind)
+                    }
+                    .buttonStyle(.plain)
+                    .listRowBackground(Theme.Colors.surface)
+                    .accessibilityIdentifier("lists.smart.\(kind.rawValue)")
+                }
+            } footer: {
+                Text("Automatic: everything you've watched or reviewed, on your shelf or not.")
+                    .font(Theme.Fonts.body(13, relativeTo: .footnote))
             }
 
             if appModel.lists.isEmpty {
@@ -91,6 +109,39 @@ struct ListsView: View {
         } message: { list in
             Text("The movies stay on your shelf. Only this list and its notes go.")
         }
+    }
+
+    private func smartRow(for kind: SmartList) -> some View {
+        let count = kind.titles(in: appModel).count
+        return HStack(spacing: 14) {
+            Image(systemName: kind.systemImage)
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(Theme.Colors.action)
+                .frame(width: 44, height: 44)
+                .background(Theme.Colors.tintMain, in: .rect(cornerRadius: Theme.Radius.sm))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text(kind.name)
+                        .font(Theme.Fonts.heading(19, relativeTo: .headline))
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.Colors.textMuted)
+                        .accessibilityHidden(true)
+                }
+                Text("\(count) \(count == 1 ? "title" : "titles")")
+                    .font(Theme.Fonts.body(15, relativeTo: .subheadline))
+                    .foregroundStyle(Theme.Colors.textMuted)
+            }
+            Spacer(minLength: 8)
+            Image(systemName: "chevron.right")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Theme.Colors.textMuted)
+        }
+        .padding(.vertical, 6)
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(kind.name), automatic list, \(count) titles")
     }
 
     private func row(for list: MovieList) -> some View {

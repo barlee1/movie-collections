@@ -39,7 +39,10 @@ final class CollectionStore {
     }
 
     /// The versioned container every part of the app uses, so saved shelves
-    /// upgrade through `RewindClubMigrationPlan` when the models change.
+    /// upgrade through `RewindClubMigrationPlan` when the models change. A
+    /// store from version 6 or older (before iCloud sync) is first brought to
+    /// version 7 through `LegacyMigrationPlan`, and any version 7 store has its
+    /// renamed data carried across by `Version7Rescue`.
     /// - Parameters:
     ///   - inMemory: True for previews and tests, which need a throwaway store.
     ///   - url: A specific store file, for migration tests. Nil uses the app's usual store.
@@ -54,8 +57,31 @@ final class CollectionStore {
             } else {
                 ModelConfiguration(isStoredInMemoryOnly: inMemory, cloudKitDatabase: cloudKitDatabase)
             }
-        return try ModelContainer(
-            for: Schema(versionedSchema: SchemaV8.self),
+        guard !inMemory else { return try openNewest(configuration) }
+
+        // Stores from version 7 and older need two extra steps (see
+        // SchemaV7Synced and Version7Rescue). Both run with iCloud off.
+        let storeURL = configuration.url
+        var rescue: Version7Rescue?
+        if let version = Version7Rescue.storeVersion(at: storeURL), version <= 7 {
+            if version < 7 {
+                // Finish the pre-iCloud renames.
+                _ = try ModelContainer(
+                    for: Schema(versionedSchema: SchemaV7.self),
+                    migrationPlan: LegacyMigrationPlan.self,
+                    configurations: ModelConfiguration(url: storeURL, cloudKitDatabase: .none)
+                )
+            }
+            rescue = try Version7Rescue.read(from: storeURL)
+        }
+        let container = try openNewest(configuration)
+        try rescue?.restore(into: container.mainContext)
+        return container
+    }
+
+    private static func openNewest(_ configuration: ModelConfiguration) throws -> ModelContainer {
+        try ModelContainer(
+            for: Schema(versionedSchema: SchemaV9.self),
             migrationPlan: RewindClubMigrationPlan.self,
             configurations: configuration
         )
@@ -63,7 +89,8 @@ final class CollectionStore {
 
     // MARK: - Reading
 
-    /// Every title on the shelf, sorted by title.
+    /// Every title, sorted by title: the ones on the shelf and the ones only
+    /// in the user's history (`isOnShelf == false`).
     func allTitles() throws -> [OwnedTitle] {
         let descriptor = FetchDescriptor<OwnedTitle>(sortBy: [SortDescriptor(\.title)])
         return try context.fetch(descriptor)
@@ -80,10 +107,10 @@ final class CollectionStore {
         context.model(for: id) as? OwnedTitle
     }
 
-    /// Whether a catalog movie is already on the shelf.
-    func contains(catalogID: Int) throws -> Bool {
-        let descriptor = FetchDescriptor<OwnedTitle>(predicate: #Predicate { $0.catalogID == catalogID })
-        return try context.fetchCount(descriptor) > 0
+    /// Whether a catalog movie (or show) is already on the shelf.
+    func contains(catalogID: Int, kind: TitleKind = .movie) throws -> Bool {
+        let descriptor = FetchDescriptor<OwnedTitle>(predicate: #Predicate { $0.catalogID == catalogID && $0.isOnShelf })
+        return try context.fetch(descriptor).contains { $0.kind == kind }
     }
 
     // MARK: - Writing
@@ -93,9 +120,83 @@ final class CollectionStore {
     func add(_ title: OwnedTitle) throws {
         context.insert(title)
         try settleLegacyFields(of: title)
+        // Watched or reviewed before it was owned: that history comes along.
+        try absorbOffShelfHistory(into: title)
         // A movie already on a list (like "Want to buy") links to its new shelf copy.
         try linkListEntries(to: title)
         try context.save()
+    }
+
+    // MARK: - Titles off the shelf
+
+    /// The off-shelf title for a movie, if the user has watched, reviewed,
+    /// or rated it without owning it.
+    func offShelfTitle(catalogID: Int, kind: TitleKind) throws -> OwnedTitle? {
+        let descriptor = FetchDescriptor<OwnedTitle>(
+            predicate: #Predicate { $0.catalogID == catalogID && !$0.isOnShelf })
+        return try context.fetch(descriptor).first { $0.kind == kind }
+    }
+
+    /// Adds a movie the user doesn't own, so they can log watches and review
+    /// it. It isn't on the Shelf or in Tonight. Doesn't save.
+    func insertOffShelf(_ movie: Movie) -> OwnedTitle {
+        let title = OwnedTitle(movie: movie, format: .digital)
+        title.isOnShelf = false
+        context.insert(title)
+        return title
+    }
+
+    /// Takes a title off the shelf but keeps its watches, review, family
+    /// ratings, tags, and list places. Every copy and loan goes.
+    func moveOffShelf(_ title: OwnedTitle) throws {
+        for copy in title.extraCopies { context.delete(copy) }
+        title.extraCopies = []
+        for value in title.customValues { context.delete(value) }
+        title.customValues = []
+        title.isOnShelf = false
+        title.format = .digital
+        title.service = nil
+        title.physicalMediaName = PhysicalMedia.dvd.rawValue
+        title.edition = ""
+        title.ownedSeasons = []
+        try settleLocation(of: title)
+        try context.save()
+    }
+
+    /// Puts an off-shelf title on the shelf, keeping its history.
+    func moveOnShelf(_ title: OwnedTitle, format: MediaFormat, service: StreamingService?) throws {
+        title.isOnShelf = true
+        title.dateAdded = .now
+        title.format = format
+        title.service = format.needsService ? service : nil
+        try settleLocation(of: title)
+        try context.save()
+    }
+
+    /// When a movie that was only in the user's history is added to the
+    /// shelf as a new title, the new title takes over the old one's watches,
+    /// review, family ratings, tags, and list places, and the old one goes,
+    /// so there's still one record per movie. Doesn't save.
+    func absorbOffShelfHistory(into title: OwnedTitle) throws {
+        guard title.isOnShelf, let catalogID = title.catalogID,
+            let old = try offShelfTitle(catalogID: catalogID, kind: title.kind), old !== title
+        else { return }
+        title.watches.append(contentsOf: old.watches)
+        old.watches = []
+        if title.review == nil, let review = old.review {
+            old.review = nil
+            title.review = review
+        }
+        title.familyRatings.append(contentsOf: old.familyRatings)
+        old.familyRatings = []
+        let tagIDs = Set(title.tags.map(\.id))
+        title.tags.append(contentsOf: old.tags.filter { !tagIDs.contains($0.id) })
+        old.tags = []
+        title.listEntries.append(contentsOf: old.listEntries)
+        old.listEntries = []
+        if title.notes.isEmpty { title.notes = old.notes }
+        if title.customPoster == nil { title.customPoster = old.customPoster }
+        context.delete(old)
     }
 
     /// Removes a title (and its review) from the shelf and saves. It stays on
